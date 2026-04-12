@@ -1,307 +1,549 @@
-// Cambria Tracker v3 — paste into lobby.cambria.gg console
-// Toggle sidebar: run again to remove
+// Cambria Tracker v4 — run on lobby.cambria.gg
+// Opens tracker as sidebar. Re-run to close.
 (function(){
-if(document.getElementById('_ct_app')){document.getElementById('_ct_app').remove();if(document.getElementById('_ct_style'))document.getElementById('_ct_style').remove();return;}
+  const EXISTING = document.getElementById('_ct_root');
+  if(EXISTING){ EXISTING.remove(); return; }
 
-const BASE='https://lobby-api.cambria.gg:443';
-const DK='cambria_db_v8',SK='cambria_sync_v8';
-let _db={},_nc=0,_curP=null,_curTab='overview';
+  const BASE = 'https://lobby-api.cambria.gg:443';
+  const DB_KEY = 'cambria_db_v9';
+  const SYNC_KEY = 'cambria_sync_v9';
+  let db = {}, newCount = 0;
 
-// Font
-if(!document.getElementById('_ct_font')){const l=document.createElement('link');l.id='_ct_font';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap';document.head.appendChild(l);}
-
-// Styles
-if(!document.getElementById('_ct_style')){
-const st=document.createElement('style');st.id='_ct_style';
-st.textContent=`#_ct_app *{box-sizing:border-box;margin:0;padding:0;font-family:'Outfit',system-ui,sans-serif}
-#_ct_app{position:fixed;top:0;right:0;width:400px;height:100vh;background:#0C0C0F;border-left:1px solid rgba(240,165,0,0.25);z-index:99999;display:flex;flex-direction:column;overflow:hidden;box-shadow:-8px 0 32px rgba(0,0,0,0.8)}
-#_ct_app::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(240,165,0,0.015) 1px,transparent 1px),linear-gradient(90deg,rgba(240,165,0,0.015) 1px,transparent 1px);background-size:32px 32px;pointer-events:none}
-#_ct_app .hdr{padding:11px 14px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;gap:9px;background:#0d0d11;flex-shrink:0;position:relative;z-index:1}
-#_ct_app .hdr::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,#F0A500,transparent 60%)}
-#_ct_app .ttl{font-family:'Press Start 2P',monospace;font-size:7px;color:#F0A500;letter-spacing:2px}
-#_ct_app .sub{font-size:9px;color:#555568;margin-top:2px}
-#_ct_app .sbtn{margin-left:auto;display:flex;align-items:center;gap:5px;padding:6px 11px;background:rgba(240,165,0,0.08);border:1px solid rgba(240,165,0,0.2);border-radius:6px;color:#F0A500;font-size:10px;font-weight:700;cursor:pointer;transition:all .15s}
-#_ct_app .sbtn:hover{background:rgba(240,165,0,0.15);border-color:rgba(240,165,0,0.5)}
-#_ct_app .sbtn:disabled{opacity:.4;cursor:not-allowed}
-#_ct_app .sbtn.spin svg{animation:_ct_sp .7s linear infinite}
-@keyframes _ct_sp{to{transform:rotate(360deg)}}
-#_ct_app .cbtn{background:none;border:none;color:#555568;cursor:pointer;font-size:18px;line-height:1;padding:0 2px;margin-left:6px}
-#_ct_app .status{padding:5px 14px;background:#111116;border-bottom:1px solid rgba(255,255,255,0.06);font-size:10px;color:#9090A0;display:flex;align-items:center;gap:6px;flex-shrink:0;position:relative;z-index:1}
-#_ct_app .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
-#_ct_app .dg{background:#0FA870;box-shadow:0 0 6px rgba(15,168,112,.5)}
-#_ct_app .da{background:#F0A500}
-#_ct_app .dr2{background:#EF4444}
-#_ct_app .dx{background:#555568}
-#_ct_app .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:8px 10px;background:#111116;border-bottom:1px solid rgba(255,255,255,0.06);flex-shrink:0;position:relative;z-index:1}
-#_ct_app .sc{background:#17171E;border-radius:7px;padding:7px 8px;text-align:center}
-#_ct_app .sn{font-size:16px;font-weight:700;color:#F4F4F6;line-height:1}
-#_ct_app .sn.a{color:#F0A500}
-#_ct_app .sl{font-size:9px;color:#555568;margin-top:2px}
-#_ct_app .sw{padding:8px 10px;background:#111116;border-bottom:1px solid rgba(255,255,255,0.06);flex-shrink:0;position:relative;z-index:10}
-#_ct_app .sb{display:flex;background:#17171E;border:1px solid rgba(240,165,0,0.18);border-radius:9px;overflow:hidden;transition:border-color .15s,box-shadow .15s}
-#_ct_app .sb:focus-within{border-color:#F0A500;box-shadow:0 0 0 2px rgba(240,165,0,.1)}
-#_ct_app .si{flex:1;height:34px;background:transparent;border:none;outline:none;font-size:12px;color:#F4F4F6;padding:0 11px}
-#_ct_app .si::placeholder{color:#555568}
-#_ct_app .sg{height:34px;padding:0 14px;background:#F0A500;border:none;color:#1a0e00;font-size:11px;font-weight:700;cursor:pointer}
-#_ct_app .sg:hover{background:#FFD166}
-#_ct_app .dd{position:absolute;left:10px;right:10px;top:calc(100% - 2px);background:#17171E;border:1px solid rgba(240,165,0,0.2);border-top:none;border-radius:0 0 9px 9px;overflow:hidden;z-index:100}
-#_ct_app .di{display:flex;align-items:center;gap:8px;padding:7px 11px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.06);transition:background .1s}
-#_ct_app .di:last-child{border-bottom:none}
-#_ct_app .di:hover{background:#1E1E28}
-#_ct_app .dav{width:24px;height:24px;border-radius:50%;background:rgba(240,165,0,0.08);border:1px solid rgba(240,165,0,0.2);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#F0A500;flex-shrink:0}
-#_ct_app .tabs{display:flex;background:#111116;border-bottom:1px solid rgba(255,255,255,0.06);flex-shrink:0;position:relative;z-index:1}
-#_ct_app .tab{flex:1;padding:7px 2px;font-size:9px;font-weight:700;text-align:center;cursor:pointer;color:#555568;border-bottom:2px solid transparent;transition:all .15s;letter-spacing:.3px}
-#_ct_app .tab:hover{color:#9090A0}
-#_ct_app .tab.on{color:#F0A500;border-bottom-color:#F0A500}
-#_ct_app .ct{flex:1;overflow-y:auto;padding:10px;position:relative;z-index:1}
-#_ct_app .ct::-webkit-scrollbar{width:4px}
-#_ct_app .ct::-webkit-scrollbar-track{background:#0C0C0F}
-#_ct_app .ct::-webkit-scrollbar-thumb{background:rgba(240,165,0,0.2);border-radius:2px}
-#_ct_app .pf{animation:_ct_fu .2s ease}
-@keyframes _ct_fu{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-#_ct_app .cd{background:#111116;border:1px solid rgba(240,165,0,0.18);border-radius:12px;overflow:hidden;margin-bottom:7px}
-#_ct_app .cs{height:2px;background:linear-gradient(90deg,#F0A500 0%,transparent 100%)}
-#_ct_app .cs.teal{background:linear-gradient(90deg,#0FA870 0%,transparent 100%)}
-#_ct_app .cb{padding:12px 14px}
-#_ct_app .ph{display:flex;align-items:flex-start;gap:10px}
-#_ct_app .pav{width:42px;height:42px;border-radius:50%;background:rgba(240,165,0,0.08);border:2px solid rgba(240,165,0,0.2);display:flex;align-items:center;justify-content:center;font-family:'Press Start 2P',monospace;font-size:10px;color:#F0A500;flex-shrink:0}
-#_ct_app .pn{font-family:'Press Start 2P',monospace;font-size:8px;color:#F4F4F6;letter-spacing:1px;line-height:1.5}
-#_ct_app .pw{font-family:'JetBrains Mono',monospace;font-size:9px;color:#555568;margin-top:3px}
-#_ct_app .pb{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
-#_ct_app .sh{display:flex;align-items:center;gap:5px;font-size:8px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#555568;margin-bottom:8px}
-#_ct_app .sh::after{content:'';flex:1;height:1px;background:rgba(255,255,255,0.06)}
-#_ct_app .kg{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:6px}
-#_ct_app .kg2{grid-template-columns:repeat(2,1fr)!important}
-#_ct_app .k{background:#17171E;border:1px solid rgba(255,255,255,0.06);border-radius:7px;padding:8px 9px}
-#_ct_app .kl{font-size:8px;color:#555568;margin-bottom:3px}
-#_ct_app .kv{font-size:15px;font-weight:700;color:#F4F4F6;line-height:1}
-#_ct_app .kv.g{color:#F0A500}.kv.t{color:#0FA870}.kv.b{color:#3B82F6}.kv.r{color:#EF4444}
-#_ct_app .ks{font-size:9px;color:#555568;margin-top:2px}
-#_ct_app .li{display:flex;align-items:center;gap:7px;padding:6px 9px;background:#17171E;border:1px solid rgba(255,255,255,0.06);border-radius:7px;margin-bottom:3px}
-#_ct_app .li:hover{border-color:rgba(240,165,0,0.2)}
-#_ct_app .lic{font-size:13px;width:17px;text-align:center;flex-shrink:0}
-#_ct_app .ln{flex:1;font-size:11px;font-weight:500;color:#9090A0}
-#_ct_app .lbw{width:44px;height:3px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden;flex-shrink:0}
-#_ct_app .lbf{height:100%;border-radius:2px;background:#F0A500}
-#_ct_app .lv{font-size:10px;color:#555568;min-width:75px;text-align:right}
-#_ct_app .lr{font-family:'Press Start 2P',monospace;font-size:7px;color:#F0A500;flex-shrink:0;margin-left:5px}
-#_ct_app .badge{display:inline-flex;align-items:center;gap:2px;font-size:8px;font-weight:700;padding:2px 6px;border-radius:20px;border:1px solid}
-#_ct_app .bg{background:rgba(240,165,0,.12);color:#F0A500;border-color:rgba(240,165,0,.3)}
-#_ct_app .bt{background:rgba(15,168,112,.1);color:#0FA870;border-color:rgba(15,168,112,.3)}
-#_ct_app .bb{background:rgba(59,130,246,.1);color:#3B82F6;border-color:rgba(59,130,246,.3)}
-#_ct_app .bm{background:rgba(255,255,255,.04);color:#9090A0;border-color:rgba(255,255,255,0.06)}
-#_ct_app .bp{background:rgba(139,92,246,.12);color:#8B5CF6;border-color:rgba(139,92,246,.3)}
-#_ct_app .dr-row{display:flex;align-items:center;gap:6px;padding:5px 8px;background:#17171E;border:1px solid rgba(255,255,255,0.06);border-radius:7px;margin-bottom:3px;font-size:10px}
-#_ct_app .dr-row:hover{border-color:rgba(240,165,0,0.2)}
-#_ct_app .dr-res{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;flex-shrink:0}
-#_ct_app .dw{background:rgba(15,168,112,.15);color:#0FA870}
-#_ct_app .dl{background:rgba(239,68,68,.15);color:#EF4444}
-#_ct_app .em{text-align:center;padding:28px 12px;color:#555568}
-#_ct_app .nf{background:#111116;border:1px solid rgba(255,255,255,0.06);border-radius:12px;padding:24px 12px;text-align:center}`;
-document.head.appendChild(st);
-}
-
-// HTML
-const app=document.createElement('div');app.id='_ct_app';
-app.innerHTML=`<div class="hdr"><span style="font-size:16px">⚔</span><div><div class="ttl">CAMBRIA TRACKER</div><div class="sub">Player Intel</div></div><button class="sbtn" id="_ct_sync"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2.5A6.5 6.5 0 1 1 2 8"/><path d="M2 4V8H6"/></svg>Sync</button><button class="cbtn" id="_ct_close">×</button></div>
-<div class="status"><div class="dot da" id="_ct_dot"></div><span id="_ct_st">Loading...</span></div>
-<div class="stats"><div class="sc"><div class="sn" id="_ct_tot">0</div><div class="sl">Indexed</div></div><div class="sc"><div class="sn a" id="_ct_new">0</div><div class="sl">New</div></div><div class="sc"><div class="sn" id="_ct_time" style="font-size:11px">—</div><div class="sl">Synced</div></div></div>
-<div class="sw" style="position:relative"><div class="sb"><input class="si" id="_ct_si" placeholder="Search player..." autocomplete="off" spellcheck="false"/><button class="sg" id="_ct_go">Go</button></div><div id="_ct_dd"></div></div>
-<div class="ct" id="_ct_ct"><div class="em"><div style="font-size:26px;margin-bottom:8px">🗡️</div><div style="font-size:12px;font-weight:600;color:#9090A0;margin-bottom:4px">Search a player</div><div style="font-size:10px;line-height:1.9">ELO · Excalibur ETH & AT<br>Islands · Duel history</div></div></div>`;
-document.body.appendChild(app);
-
-function _lDB(){try{_db=JSON.parse(localStorage.getItem(DK)||'{}')}catch(e){_db={}}}
-function _sDB(){try{localStorage.setItem(DK,JSON.stringify(_db));localStorage.setItem(SK,new Date().toISOString())}catch(e){}}
-function _ups(name,wallet,data){
-  if(!name&&!wallet)return;const k=(wallet||name).toLowerCase();
-  if(!_db[k]){_db[k]={name,wallet,sources:{},firstSeen:new Date().toISOString()};_nc++;}
-  if(name)_db[k].name=name;if(wallet)_db[k].wallet=wallet;
-  _db[k].lastSeen=new Date().toISOString();Object.assign(_db[k].sources,data);
-}
-function _setSt(c,t){const m={green:'dg',amber:'da',red:'dr2',gray:'dx'};document.getElementById('_ct_dot').className='dot '+(m[c]||'dx');document.getElementById('_ct_st').textContent=t;}
-function _upS(){
-  document.getElementById('_ct_tot').textContent=Object.keys(_db).length.toLocaleString();
-  document.getElementById('_ct_new').textContent=_nc;
-  const s=localStorage.getItem(SK);
-  if(s){const d=new Date(s);document.getElementById('_ct_time').textContent=d.toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit'});}
-}
-function _fmt(n){return n?Number(n).toLocaleString():'0';}
-function _fETH(n){return n?(+n).toFixed(4)+' ETH':'—';}
-function _fAT(n){return n?_fmt(Math.round(n))+' AT':'—';}
-function _fDate(s){if(!s)return'—';const d=new Date(s);return d.toLocaleDateString('en',{day:'2-digit',month:'short'});}
-
-window._ctSync=async function(){
-  const btn=document.getElementById('_ct_sync');
-  btn.classList.add('spin');btn.disabled=true;_nc=0;_setSt('amber','Syncing...');
-  const eps=[
-    ['/leaderboard/top-crypto-stakers','stakers'],['/leaderboard/excalibur','excalibur'],['/duels/ranked-stats','duel'],
-    ['/islands/cash-in/leaderboard?itemCategory=crafting','craft'],['/islands/cash-in/leaderboard?itemCategory=smelting','smelt'],
-    ['/islands/cash-in/leaderboard?itemCategory=cooking','cook'],['/islands/cash-in/leaderboard?itemCategory=farming','farm'],
-    ['/islands/energy/leaderboard?subType=mining','mine'],['/islands/energy/leaderboard?subType=fishing','fish'],['/islands/energy/leaderboard?subType=gathering','gather'],
-  ];
-  const res=await Promise.allSettled(eps.map(([ep])=>fetch(BASE+ep,{credentials:'include'}).then(r=>r.json()).catch(()=>null)));
-  res.forEach((r,i)=>{
-    if(r.status!=='fulfilled'||!r.value)return;
-    const d=r.value,tp=eps[i][1];
-    if(tp==='stakers')(d.leaderboard||[]).forEach(p=>_ups(p.name,p.wallet_address,{staker_rank:p.rank,staker_pts:p.points}));
-    else if(tp==='excalibur'){
-      const items=Array.isArray(d)?d:[];
-      const ew={},ea={},aw={},aa={};
-      items.forEach(x=>{const w=x.wallet_address;if(x.amount<100){ew[w]=(ew[w]||0)+1;ea[w]=(ea[w]||0)+x.amount;}else{aw[w]=(aw[w]||0)+1;aa[w]=(aa[w]||0)+x.amount;}});
-      items.forEach(x=>_ups(x.name,x.wallet_address,{exc_eth_wins:ew[x.wallet_address]||0,exc_eth_amt:ea[x.wallet_address]||0,exc_at_wins:aw[x.wallet_address]||0,exc_at_amt:aa[x.wallet_address]||0}));
-    }
-    else if(tp==='duel')(d.arena_nh||[]).forEach(p=>_ups(null,p.wallet_address,{elo:Math.round(p.currentElo),elo_high:Math.round(p.highestElo),duel_wins:p.wins,duel_losses:p.losses,duel_streak:p.currentStreak,duel_games:p.gamesPlayed}));
-    else(d.leaderboard||[]).forEach(p=>_ups(p.name,p.wallet_address,{[tp+'_rank']:p.rank,[tp+'_pts']:p.points}));
-  });
-  _sDB();_upS();
-  const tot=Object.keys(_db).length;
-  _setSt(tot>0?'green':'red',tot>0?tot.toLocaleString()+' players · '+_nc+' new':'No data');
-  btn.classList.remove('spin');btn.disabled=false;
-  btn.innerHTML='<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2.5A6.5 6.5 0 1 1 2 8"/><path d="M2 4V8H6"/></svg>Sync';
-};
-
-function _named(){return Object.values(_db).filter(p=>p.name);}
-
-function _showDD(q){
-  const w=document.getElementById('_ct_dd');if(!q||q.length<2){w.innerHTML='';return;}
-  const m=_named().filter(p=>p.name.toLowerCase().includes(q.toLowerCase())).slice(0,7);
-  if(!m.length){w.innerHTML='';return;}
-  w.innerHTML='<div class="dd">'+m.map(p=>{
-    const s=p.sources,mt=[];
-    if(s.exc_eth_wins)mt.push(s.exc_eth_wins+'x⚔ETH');
-    if(s.exc_at_wins)mt.push(s.exc_at_wins+'x🗡AT');
-    if(s.elo)mt.push('ELO '+s.elo);
-    if(s.staker_rank)mt.push('#'+s.staker_rank);
-    return '<div class="di" onclick="window._ctPick(\''+p.name.replace(/'/g,"\\'")+'\')"><div class="dav">'+p.name.slice(0,2).toUpperCase()+'</div><div><div style="font-size:11px;font-weight:500;color:#F4F4F6">'+p.name+'</div><div style="font-size:9px;color:#555568">'+( mt.join(' · ')||'indexed')+'</div></div></div>';
-  }).join('')+'</div>';
-}
-window._ctPick=function(n){document.getElementById('_ct_si').value=n;document.getElementById('_ct_dd').innerHTML='';window._ctSearch();};
-window._ctSearch=function(){
-  const q=document.getElementById('_ct_si').value.trim();if(!q)return;
-  document.getElementById('_ct_dd').innerHTML='';
-  const f=_named().find(p=>p.name.toLowerCase()===q.toLowerCase())||_named().find(p=>p.name.toLowerCase().includes(q.toLowerCase()));
-  if(f)_renderProfile(f);
-  else document.getElementById('_ct_ct').innerHTML='<div class="nf"><div style="font-size:18px;margin-bottom:6px">🔍</div><div style="font-size:11px;font-weight:600;color:#F4F4F6;margin-bottom:4px">"'+q+'" not found</div><div style="font-size:9px;color:#555568;line-height:1.8">Not in top-100 yet.</div></div>';
-};
-window._ctTab=function(tab){
-  _curTab=tab;
-  document.querySelectorAll('#_ct_app .tab').forEach(t=>t.classList.toggle('on',t.dataset.tab===tab));
-  if(_curP)_renderTab(_curP);
-};
-function _renderProfile(p){
-  _curP=p;_curTab='overview';
-  const s=p.sources,av=(p.name||'??').slice(0,2).toUpperCase();
-  const ws=p.wallet?p.wallet.slice(0,10)+'…'+p.wallet.slice(-6):'—';
-  const bg=[];
-  if(s.exc_eth_wins)bg.push('<span class="badge bg">⚔ '+s.exc_eth_wins+'x ETH</span>');
-  if(s.exc_at_wins)bg.push('<span class="badge bp">🗡 '+s.exc_at_wins+'x AT</span>');
-  if(s.elo)bg.push('<span class="badge bb">ELO '+s.elo+'</span>');
-  if(['craft','smelt','cook','farm','mine','fish','gather'].some(k=>s[k+'_rank']))bg.push('<span class="badge bt">🏝 Islander</span>');
-  if(s.staker_rank)bg.push('<span class="badge bm">#'+s.staker_rank+' Staker</span>');
-  const since=p.firstSeen?_fDate(p.firstSeen):'—';
-  document.getElementById('_ct_ct').innerHTML='<div class="pf">'+
-    '<div class="cd"><div class="cs"></div><div class="cb"><div class="ph">'+
-      '<div class="pav">'+av+'</div>'+
-      '<div style="flex:1;min-width:0"><div class="pn">'+p.name+'</div><div class="pw">'+ws+'</div><div class="pb">'+bg.join('')+'</div></div>'+
-      '<div style="text-align:right;flex-shrink:0"><div style="font-size:8px;color:#555568">First seen</div><div style="font-size:10px;color:#9090A0;margin-top:2px">'+since+'</div></div>'+
-    '</div></div></div>'+
-    '<div class="tabs">'+
-      '<div class="tab on" data-tab="overview" onclick="window._ctTab(\'overview\')">Overview</div>'+
-      '<div class="tab" data-tab="excalibur" onclick="window._ctTab(\'excalibur\')">⚔ Excalibur</div>'+
-      '<div class="tab" data-tab="duels" onclick="window._ctTab(\'duels\')">Duels</div>'+
-      '<div class="tab" data-tab="islands" onclick="window._ctTab(\'islands\')">Islands</div>'+
-    '</div>'+
-    '<div id="_ct_tab"></div>'+
-  '</div>';
-  _renderTab(p);
-}
-function _renderTab(p){
-  const s=p.sources,el=document.getElementById('_ct_tab');if(!el)return;
-  if(_curTab==='overview'){
-    const wr=(s.duel_wins&&s.duel_games)?Math.round(s.duel_wins/s.duel_games*100):null;
-    let h='<div style="padding:10px">';
-    if(s.elo||s.duel_wins!==undefined){
-      h+='<div class="sh">Duel Arena</div><div class="kg">'+
-        (s.elo?'<div class="k"><div class="kl">ELO</div><div class="kv b">'+s.elo+'</div>'+(s.elo_high?'<div class="ks">Peak '+s.elo_high+'</div>':'')+'</div>':'')+
-        (s.duel_wins!==undefined?'<div class="k"><div class="kl">W / L</div><div class="kv">'+s.duel_wins+' <span style="color:#555568;font-size:12px">/ '+s.duel_losses+'</span></div></div>':'')+
-        (wr!==null?'<div class="k"><div class="kl">Win rate</div><div class="kv t">'+wr+'%</div>'+(s.duel_games?'<div class="ks">'+s.duel_games+' games</div>':'')+'</div>':'')+
-        (s.duel_streak!==undefined?'<div class="k"><div class="kl">Streak</div><div class="kv '+(s.duel_streak>0?'t':s.duel_streak<0?'r':'')+'">'+(s.duel_streak>0?'+':'')+s.duel_streak+'</div></div>':'')+
-      '</div>';
-    }
-    if(s.exc_eth_wins||s.exc_at_wins){
-      h+='<div class="sh">Excalibur Jackpots</div><div class="kg kg2">'+
-        (s.exc_eth_wins?'<div class="k"><div class="kl">⚔ ETH Jackpot</div><div class="kv g">'+s.exc_eth_wins+'x</div><div class="ks">'+_fETH(s.exc_eth_amt)+'</div></div>':'')+
-        (s.exc_at_wins?'<div class="k"><div class="kl">🗡 AT Jackpot</div><div class="kv g">'+s.exc_at_wins+'x</div><div class="ks">'+_fAT(s.exc_at_amt)+'</div></div>':'')+
-      '</div>';
-    }
-    const top=[s.staker_rank&&['💎','Top staker','#'+s.staker_rank,_fmt(s.staker_pts)+' pts',Math.max(8,100-s.staker_rank*4)],s.cook_rank&&['🍳','Cooking','#'+s.cook_rank,_fmt(s.cook_pts)+' pts',Math.max(5,100-s.cook_rank)],s.craft_rank&&['🪡','Crafting','#'+s.craft_rank,_fmt(s.craft_pts)+' pts',Math.max(5,100-s.craft_rank)]].filter(Boolean);
-    if(top.length)h+='<div class="sh">Top Ranks</div>'+top.map(([ic,nm,rk,vl,pt])=>'<div class="li"><div class="lic">'+ic+'</div><div class="ln">'+nm+'</div><div class="lbw"><div class="lbf" style="width:'+pt+'%"></div></div><div class="lv">'+vl+'</div><div class="lr">'+rk+'</div></div>').join('');
-    el.innerHTML=h+'</div>';
+  // ── DB helpers ──
+  function loadDB(){ try{ db=JSON.parse(localStorage.getItem(DB_KEY)||'{}') }catch(e){ db={} } }
+  function saveDB(){ try{ localStorage.setItem(DB_KEY,JSON.stringify(db)); localStorage.setItem(SYNC_KEY,new Date().toISOString()) }catch(e){} }
+  function upsert(name,wallet,data){
+    if(!name&&!wallet) return;
+    const k=(wallet||name).toLowerCase();
+    if(!db[k]){ db[k]={name,wallet,sources:{},firstSeen:new Date().toISOString()}; newCount++; }
+    if(name) db[k].name=name;
+    if(wallet) db[k].wallet=wallet;
+    db[k].lastSeen=new Date().toISOString();
+    Object.assign(db[k].sources,data);
   }
-  else if(_curTab==='excalibur'){
-    let h='<div style="padding:10px">';
-    if(!s.exc_eth_wins&&!s.exc_at_wins)h+='<div class="em"><div style="font-size:18px;margin-bottom:6px">⚔</div><div style="color:#9090A0;font-size:11px">No Excalibur wins</div></div>';
-    else{
-      if(s.exc_eth_wins)h+='<div class="sh">ETH Jackpot — Staked Duels</div><div class="kg kg2"><div class="k"><div class="kl">Wins</div><div class="kv g">'+s.exc_eth_wins+'x</div></div><div class="k"><div class="kl">Total won</div><div class="kv g">'+_fETH(s.exc_eth_amt)+'</div></div></div>';
-      if(s.exc_at_wins)h+='<div class="sh" style="margin-top:6px">AT Jackpot — Sword in the Stone</div><div class="kg kg2"><div class="k"><div class="kl">Wins</div><div class="kv g">'+s.exc_at_wins+'x</div><div class="ks">100k AT per pull</div></div><div class="k"><div class="kl">Total won</div><div class="kv g">'+_fAT(s.exc_at_amt)+'</div></div></div>';
+  function named(){ return Object.values(db).filter(p=>p.name) }
+  function fmt(n){ if(!n&&n!==0) return '—'; n=Number(n); if(n>=1e9) return (n/1e9).toFixed(2)+'B'; if(n>=1e6) return (n/1e6).toFixed(2)+'M'; if(n>=1e3) return (n/1e3).toFixed(0)+'K'; return n.toLocaleString() }
+  function fmtETH(n){ return n?(+n).toFixed(4)+' ETH':'—' }
+  function fmtDate(s){ if(!s) return '—'; const d=new Date(s); return d.toLocaleDateString('en',{day:'2-digit',month:'short'}) }
+  function fmtTime(s){ if(!s) return '—'; const d=new Date(s); return d.toLocaleDateString('en',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit'}) }
+
+  // ── API ──
+  async function api(path){
+    const r = await fetch(BASE+path,{credentials:'include'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return r.json();
+  }
+
+  // ── Inject fonts if needed ──
+  if(!document.getElementById('_ct_fonts')){
+    const l=document.createElement('link');
+    l.id='_ct_fonts'; l.rel='stylesheet';
+    l.href='https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap';
+    document.head.appendChild(l);
+  }
+
+  // ── Inject styles ──
+  if(!document.getElementById('_ct_style')){
+    const s=document.createElement('style');
+    s.id='_ct_style';
+    s.textContent=`
+#_ct_root{position:fixed;top:0;right:0;width:420px;height:100vh;z-index:99999;display:flex;flex-direction:column;font-family:'Outfit',system-ui,sans-serif;font-size:13px;color:#F4F4F6;background:#0C0C0F;border-left:1px solid rgba(240,165,0,0.22);box-shadow:-6px 0 28px rgba(0,0,0,0.7)}
+#_ct_root *{box-sizing:border-box;margin:0;padding:0}
+#_ct_root::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(240,165,0,.015) 1px,transparent 1px),linear-gradient(90deg,rgba(240,165,0,.015) 1px,transparent 1px);background-size:32px 32px;pointer-events:none;z-index:0}
+#_ct_root>*{position:relative;z-index:1}
+._ct_hdr{padding:10px 13px;border-bottom:1px solid rgba(255,255,255,.06);display:flex;align-items:center;gap:9px;background:#0d0d11;flex-shrink:0}
+._ct_hdr::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,#F0A500,transparent 60%)}
+._ct_ttl{font-family:'Press Start 2P',monospace;font-size:7px;color:#F0A500;letter-spacing:2px}
+._ct_sub{font-size:9px;color:#555568;margin-top:2px}
+._ct_btn{display:flex;align-items:center;gap:5px;padding:6px 10px;background:rgba(240,165,0,.08);border:1px solid rgba(240,165,0,.2);border-radius:6px;color:#F0A500;font-size:10px;font-weight:700;font-family:'Outfit',sans-serif;cursor:pointer;transition:all .15s}
+._ct_btn:hover{background:rgba(240,165,0,.16);border-color:rgba(240,165,0,.5)}
+._ct_btn:disabled{opacity:.4;cursor:not-allowed}
+._ct_btn svg{flex-shrink:0}
+._ct_btn._spin svg{animation:_ct_spin .7s linear infinite}
+@keyframes _ct_spin{to{transform:rotate(360deg)}}
+._ct_close{background:none;border:none;color:#555568;cursor:pointer;font-size:20px;line-height:1;padding:0 2px;font-family:inherit}
+._ct_close:hover{color:#9090A0}
+._ct_status{padding:5px 13px;background:#111116;border-bottom:1px solid rgba(255,255,255,.06);font-size:10px;color:#9090A0;display:flex;align-items:center;gap:6px;flex-shrink:0}
+._ct_dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+._ct_dg{background:#0FA870;box-shadow:0 0 5px rgba(15,168,112,.5)}
+._ct_da{background:#F0A500}
+._ct_dr{background:#EF4444}
+._ct_dx{background:#555568}
+._ct_stats{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:8px 10px;background:#111116;border-bottom:1px solid rgba(255,255,255,.06);flex-shrink:0}
+._ct_sc{background:#17171E;border-radius:7px;padding:7px 8px;text-align:center}
+._ct_sn{font-size:16px;font-weight:700;color:#F4F4F6;line-height:1}
+._ct_sn._a{color:#F0A500}
+._ct_sl{font-size:9px;color:#555568;margin-top:2px}
+._ct_sw{padding:8px 10px;background:#111116;border-bottom:1px solid rgba(255,255,255,.06);flex-shrink:0;position:relative;z-index:100}
+._ct_sb{display:flex;background:#17171E;border:1px solid rgba(240,165,0,.18);border-radius:9px;overflow:hidden;transition:border-color .15s,box-shadow .15s}
+._ct_sb:focus-within{border-color:#F0A500;box-shadow:0 0 0 2px rgba(240,165,0,.1)}
+._ct_si{flex:1;height:34px;background:transparent;border:none;outline:none;font-size:12px;font-family:'Outfit',sans-serif;color:#F4F4F6;padding:0 11px}
+._ct_si::placeholder{color:#555568}
+._ct_sg{height:34px;padding:0 14px;background:#F0A500;border:none;color:#1a0e00;font-size:11px;font-weight:700;font-family:'Outfit',sans-serif;cursor:pointer}
+._ct_sg:hover{background:#FFD166}
+._ct_dd{position:absolute;left:10px;right:10px;top:calc(100% - 0px);background:#17171E;border:1px solid rgba(240,165,0,.2);border-top:none;border-radius:0 0 9px 9px;overflow:hidden;z-index:200}
+._ct_di{display:flex;align-items:center;gap:8px;padding:7px 11px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.06)}
+._ct_di:last-child{border-bottom:none}
+._ct_di:hover{background:#1E1E28}
+._ct_dav{width:24px;height:24px;border-radius:50%;background:rgba(240,165,0,.08);border:1px solid rgba(240,165,0,.2);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#F0A500;flex-shrink:0}
+._ct_ct{flex:1;overflow-y:auto;padding:10px}
+._ct_ct::-webkit-scrollbar{width:4px}
+._ct_ct::-webkit-scrollbar-track{background:#0C0C0F}
+._ct_ct::-webkit-scrollbar-thumb{background:rgba(240,165,0,.18);border-radius:2px}
+._ct_tabs{display:flex;background:#111116;border-bottom:1px solid rgba(255,255,255,.06);flex-shrink:0}
+._ct_tab{flex:1;padding:7px 3px;font-size:8px;font-weight:700;text-align:center;cursor:pointer;color:#555568;border-bottom:2px solid transparent;transition:all .15s;letter-spacing:.3px;background:none;border-top:none;border-left:none;border-right:none;font-family:'Outfit',sans-serif}
+._ct_tab:hover{color:#9090A0}
+._ct_tab._on{color:#F0A500;border-bottom-color:#F0A500}
+._ct_card{background:#111116;border:1px solid rgba(240,165,0,.18);border-radius:11px;overflow:hidden;margin-bottom:7px;animation:_ct_fu .18s ease}
+@keyframes _ct_fu{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+._ct_stripe{height:2px;background:linear-gradient(90deg,#F0A500 0%,transparent 100%)}
+._ct_stripe._t{background:linear-gradient(90deg,#0FA870 0%,transparent 100%)}
+._ct_stripe._b{background:linear-gradient(90deg,#3B82F6 0%,transparent 100%)}
+._ct_stripe._r{background:linear-gradient(90deg,#EF4444 0%,transparent 100%)}
+._ct_cb{padding:11px 13px}
+._ct_sh{display:flex;align-items:center;gap:5px;font-size:8px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:#555568;margin-bottom:8px}
+._ct_sh::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.06)}
+._ct_kg{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:6px}
+._ct_kg2{grid-template-columns:repeat(2,1fr)}
+._ct_k{background:#17171E;border:1px solid rgba(255,255,255,.06);border-radius:7px;padding:8px 9px}
+._ct_kl{font-size:8px;color:#555568;margin-bottom:3px}
+._ct_kv{font-size:15px;font-weight:700;color:#F4F4F6;line-height:1}
+._ct_kv._g{color:#F0A500}._ct_kv._t{color:#0FA870}._ct_kv._b{color:#3B82F6}._ct_kv._r{color:#EF4444}
+._ct_ks{font-size:9px;color:#555568;margin-top:2px}
+._ct_badge{display:inline-flex;align-items:center;gap:2px;font-size:8px;font-weight:700;padding:2px 6px;border-radius:20px;border:1px solid}
+._ct_bg{background:rgba(240,165,0,.12);color:#F0A500;border-color:rgba(240,165,0,.3)}
+._ct_bt{background:rgba(15,168,112,.1);color:#0FA870;border-color:rgba(15,168,112,.3)}
+._ct_bb{background:rgba(59,130,246,.1);color:#3B82F6;border-color:rgba(59,130,246,.3)}
+._ct_bm{background:rgba(255,255,255,.04);color:#9090A0;border-color:rgba(255,255,255,.06)}
+._ct_bp{background:rgba(139,92,246,.12);color:#8B5CF6;border-color:rgba(139,92,246,.3)}
+._ct_lbrow{display:flex;align-items:center;gap:7px;padding:5px 8px;background:#17171E;border:1px solid rgba(255,255,255,.06);border-radius:7px;margin-bottom:3px}
+._ct_lbrow:hover{border-color:rgba(240,165,0,.18)}
+._ct_lbic{font-size:13px;width:16px;text-align:center;flex-shrink:0}
+._ct_lbnm{flex:1;font-size:11px;font-weight:500;color:#9090A0}
+._ct_lbbw{width:40px;height:3px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden;flex-shrink:0}
+._ct_lbbf{height:100%;border-radius:2px;background:#F0A500}
+._ct_lbvl{font-size:10px;color:#555568;min-width:70px;text-align:right}
+._ct_lbrk{font-family:'Press Start 2P',monospace;font-size:7px;color:#F0A500;flex-shrink:0;margin-left:5px}
+._ct_drow{display:flex;align-items:center;gap:6px;padding:5px 8px;background:#17171E;border:1px solid rgba(255,255,255,.06);border-radius:7px;margin-bottom:3px}
+._ct_drow:hover{border-color:rgba(240,165,0,.18)}
+._ct_dresult{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;flex-shrink:0}
+._ct_won{background:rgba(15,168,112,.15);color:#0FA870}
+._ct_lost{background:rgba(239,68,68,.15);color:#EF4444}
+._ct_dopp{flex:1;font-size:10px;font-weight:500;color:#F4F4F6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+._ct_dtype{font-size:9px;color:#555568;flex-shrink:0}
+._ct_dstake{font-size:9px;color:#F0A500;flex-shrink:0}
+._ct_ddate{font-size:9px;color:#555568;flex-shrink:0;min-width:48px;text-align:right}
+._ct_erow{display:flex;align-items:center;gap:7px;padding:6px 9px;background:#17171E;border:1px solid rgba(255,255,255,.06);border-radius:7px;margin-bottom:3px}
+._ct_erow:hover{border-color:rgba(240,165,0,.18)}
+._ct_em{text-align:center;padding:28px 12px;color:#555568}
+._ct_nf{background:#111116;border:1px solid rgba(255,255,255,.06);border-radius:11px;padding:26px 13px;text-align:center}
+._ct_loader{text-align:center;padding:20px;color:#555568;font-size:10px}
+    `;
+    document.head.appendChild(s);
+  }
+
+  // ── Build DOM ──
+  const root = document.createElement('div');
+  root.id = '_ct_root';
+  root.innerHTML = `
+    <div class="_ct_hdr" style="position:relative">
+      <span style="font-size:16px">⚔</span>
+      <div style="flex:1">
+        <div class="_ct_ttl">CAMBRIA TRACKER</div>
+        <div class="_ct_sub">First Landing · Player Intel</div>
+      </div>
+      <button class="_ct_btn" id="_ctsync">
+        <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2.5A6.5 6.5 0 1 1 2 8"/><path d="M2 4V8H6"/></svg>Sync
+      </button>
+      <button class="_ct_close" onclick="document.getElementById('_ct_root').remove()">×</button>
+    </div>
+    <div class="_ct_status">
+      <div class="_ct_dot _ct_da" id="_ctdot"></div>
+      <span id="_ctst">Loading...</span>
+    </div>
+    <div class="_ct_stats">
+      <div class="_ct_sc"><div class="_ct_sn" id="_ctdbtot">0</div><div class="_ct_sl">Indexed</div></div>
+      <div class="_ct_sc"><div class="_ct_sn _a" id="_ctdbnew">0</div><div class="_ct_sl">New</div></div>
+      <div class="_ct_sc"><div class="_ct_sn" id="_ctdbtime" style="font-size:11px">—</div><div class="_ct_sl">Synced</div></div>
+    </div>
+    <div class="_ct_sw" style="position:relative">
+      <div class="_ct_sb">
+        <input class="_ct_si" id="_ctsi" placeholder="Search player..." autocomplete="off" spellcheck="false"/>
+        <button class="_ct_sg" id="_ctgo">Go</button>
+      </div>
+      <div id="_ctdd"></div>
+    </div>
+    <div class="_ct_ct" id="_ctct">
+      <div class="_ct_em">
+        <div style="font-size:26px;margin-bottom:8px">🗡️</div>
+        <div style="font-size:12px;font-weight:600;color:#9090A0;margin-bottom:4px">Search a player</div>
+        <div style="font-size:10px;line-height:1.9;color:#555568">Last 10 staked duels · Excalibur ETH & AT<br>Leaderboard ranks · Trinkets · Inventory</div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(root);
+
+  // ── Status helpers ──
+  function setSt(c,t){
+    const cls={green:'_ct_dg',amber:'_ct_da',red:'_ct_dr',gray:'_ct_dx'};
+    document.getElementById('_ctdot').className='_ct_dot '+(cls[c]||'_ct_dx');
+    document.getElementById('_ctst').textContent=t;
+  }
+  function upStats(){
+    document.getElementById('_ctdbtot').textContent=Object.keys(db).length.toLocaleString();
+    document.getElementById('_ctdbnew').textContent=newCount;
+    const s=localStorage.getItem(SYNC_KEY);
+    if(s){ const d=new Date(s); document.getElementById('_ctdbtime').textContent=d.toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit'}); }
+  }
+
+  // ── SYNC ──
+  async function doSync(){
+    const btn=document.getElementById('_ctsync');
+    btn.classList.add('_spin'); btn.disabled=true; newCount=0;
+    setSt('amber','Syncing leaderboards...');
+
+    const eps=[
+      ['/leaderboard/top-crypto-stakers','stakers'],
+      ['/leaderboard/excalibur','excalibur'],
+      ['/duels/ranked-stats','duel'],
+      ['/islands/cash-in/leaderboard?itemCategory=crafting','craft'],
+      ['/islands/cash-in/leaderboard?itemCategory=smelting','smelt'],
+      ['/islands/cash-in/leaderboard?itemCategory=cooking','cook'],
+      ['/islands/cash-in/leaderboard?itemCategory=farming','farm'],
+      ['/islands/energy/leaderboard?subType=mining','mine'],
+      ['/islands/energy/leaderboard?subType=fishing','fish'],
+      ['/islands/energy/leaderboard?subType=gathering','gather'],
+    ];
+
+    const res = await Promise.allSettled(eps.map(([ep])=>api(ep).catch(()=>null)));
+
+    res.forEach((r,i)=>{
+      if(r.status!=='fulfilled'||!r.value) return;
+      const d=r.value, tp=eps[i][1];
+      if(tp==='stakers'){
+        (d.leaderboard||[]).forEach(p=>upsert(p.name,p.wallet_address,{staker_rank:p.rank,staker_pts:p.points}));
+      } else if(tp==='excalibur'){
+        const items=Array.isArray(d)?d:[];
+        const ethW={},ethA={},atW={},atA={};
+        items.forEach(x=>{
+          const w=x.wallet_address;
+          if(x.amount<100){ ethW[w]=(ethW[w]||0)+1; ethA[w]=(ethA[w]||0)+x.amount; }
+          else { atW[w]=(atW[w]||0)+1; atA[w]=(atA[w]||0)+x.amount; }
+        });
+        // Store full excalibur records per player for history
+        const byWallet={};
+        items.forEach(x=>{ if(!byWallet[x.wallet_address]) byWallet[x.wallet_address]=[]; byWallet[x.wallet_address].push(x); });
+        items.forEach(x=>upsert(x.name,x.wallet_address,{
+          exc_eth_wins:ethW[x.wallet_address]||0, exc_eth_amt:ethA[x.wallet_address]||0,
+          exc_at_wins:atW[x.wallet_address]||0,  exc_at_amt:atA[x.wallet_address]||0,
+        }));
+      } else if(tp==='duel'){
+        (d.arena_nh||[]).forEach(p=>upsert(null,p.wallet_address,{
+          elo:Math.round(p.currentElo), elo_high:Math.round(p.highestElo),
+          duel_wins:p.wins, duel_losses:p.losses,
+          duel_streak:p.currentStreak, duel_games:p.gamesPlayed,
+        }));
+      } else {
+        (d.leaderboard||[]).forEach(p=>upsert(p.name,p.wallet_address,{[tp+'_rank']:p.rank,[tp+'_pts']:p.points}));
+      }
+    });
+
+    saveDB(); upStats();
+    const tot=Object.keys(db).length;
+    setSt(tot>0?'green':'red', tot>0?`${tot.toLocaleString()} players · ${newCount} new`:'No data');
+    btn.classList.remove('_spin'); btn.disabled=false;
+    btn.innerHTML='<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2.5A6.5 6.5 0 1 1 2 8"/><path d="M2 4V8H6"/></svg>Sync';
+  }
+
+  // ── SEARCH ──
+  const sIn = root.querySelector('#_ctsi');
+  const ddEl = root.querySelector('#_ctdd');
+  const ctEl = root.querySelector('#_ctct');
+
+  function showDD(q){
+    if(!q||q.length<2){ ddEl.innerHTML=''; return; }
+    const m=named().filter(p=>p.name.toLowerCase().includes(q.toLowerCase())).slice(0,7);
+    if(!m.length){ ddEl.innerHTML=''; return; }
+    ddEl.innerHTML='<div class="_ct_dd">'+m.map(p=>{
+      const s=p.sources, mt=[];
+      if(s.exc_eth_wins) mt.push(s.exc_eth_wins+'x⚔ETH');
+      if(s.exc_at_wins) mt.push(s.exc_at_wins+'x🗡AT');
+      if(s.elo) mt.push('ELO '+s.elo);
+      if(s.staker_rank) mt.push('#'+s.staker_rank+' stake');
+      return `<div class="_ct_di" onclick="window._ctPick('${p.name.replace(/'/g,"\\'")}')">
+        <div class="_ct_dav">${p.name.slice(0,2).toUpperCase()}</div>
+        <div>
+          <div style="font-size:11px;font-weight:500;color:#F4F4F6">${p.name}</div>
+          <div style="font-size:9px;color:#555568">${mt.join(' · ')||'indexed'}</div>
+        </div>
+      </div>`;
+    }).join('')+'</div>';
+  }
+
+  window._ctPick = function(n){ sIn.value=n; ddEl.innerHTML=''; doSearch(); };
+
+  function doSearch(){
+    const q=sIn.value.trim(); if(!q) return;
+    ddEl.innerHTML='';
+    const f=named().find(p=>p.name.toLowerCase()===q.toLowerCase())||named().find(p=>p.name.toLowerCase().includes(q.toLowerCase()));
+    if(f) renderProfile(f);
+    else ctEl.innerHTML=`<div class="_ct_nf"><div style="font-size:20px;margin-bottom:7px">🔍</div><div style="font-size:12px;font-weight:600;color:#F4F4F6;margin-bottom:4px">"${q}" not found</div><div style="font-size:10px;color:#555568;line-height:1.8">Not in any top-100 yet.<br>Database grows with each Sync.</div></div>`;
+  }
+
+  // ── PROFILE ──
+  let curPlayer=null, curTab='overview';
+
+  function renderProfile(p){
+    curPlayer=p; curTab='overview';
+    const s=p.sources;
+    const av=(p.name||'??').slice(0,2).toUpperCase();
+    const ws=p.wallet?p.wallet.slice(0,10)+'…'+p.wallet.slice(-6):'—';
+    const since=p.firstSeen?fmtDate(p.firstSeen):'—';
+    const bg=[];
+    if(s.exc_eth_wins) bg.push(`<span class="_ct_badge _ct_bg">⚔ ${s.exc_eth_wins}x ETH</span>`);
+    if(s.exc_at_wins)  bg.push(`<span class="_ct_badge _ct_bp">🗡 ${s.exc_at_wins}x AT</span>`);
+    if(s.elo)          bg.push(`<span class="_ct_badge _ct_bb">ELO ${s.elo}</span>`);
+    if(['craft','smelt','cook','farm','mine','fish','gather'].some(k=>s[k+'_rank'])) bg.push(`<span class="_ct_badge _ct_bt">🏝 Islander</span>`);
+    if(s.staker_rank)  bg.push(`<span class="_ct_badge _ct_bm">#${s.staker_rank} Staker</span>`);
+
+    ctEl.innerHTML=`
+      <div class="_ct_card">
+        <div class="_ct_stripe"></div>
+        <div class="_ct_cb">
+          <div style="display:flex;align-items:flex-start;gap:10px">
+            <div style="width:42px;height:42px;border-radius:50%;background:rgba(240,165,0,.08);border:2px solid rgba(240,165,0,.2);display:flex;align-items:center;justify-content:center;font-family:'Press Start 2P',monospace;font-size:10px;color:#F0A500;flex-shrink:0">${av}</div>
+            <div style="flex:1;min-width:0">
+              <div style="font-family:'Press Start 2P',monospace;font-size:8px;color:#F4F4F6;letter-spacing:1px;line-height:1.5">${p.name}</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:#555568;margin-top:3px">${ws}</div>
+              <div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:6px">${bg.join('')}</div>
+            </div>
+            <div style="text-align:right;flex-shrink:0">
+              <div style="font-size:8px;color:#555568">First seen</div>
+              <div style="font-size:10px;color:#9090A0;margin-top:2px">${since}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="_ct_tabs" id="_cttabs">
+        <button class="_ct_tab _on" data-tab="overview" onclick="window._ctTab('overview')">Overview</button>
+        <button class="_ct_tab" data-tab="duels" onclick="window._ctTab('duels')">⚔ Duels</button>
+        <button class="_ct_tab" data-tab="excalibur" onclick="window._ctTab('excalibur')">🗡 Excalibur</button>
+        <button class="_ct_tab" data-tab="islands" onclick="window._ctTab('islands')">🏝 Islands</button>
+      </div>
+      <div id="_cttabcontent"></div>
+    `;
+    renderTab(p, 'overview');
+  }
+
+  window._ctTab = function(tab){
+    curTab=tab;
+    root.querySelectorAll('._ct_tab').forEach(t=>t.classList.toggle('_on',t.dataset.tab===tab));
+    if(curPlayer) renderTab(curPlayer, tab);
+  };
+
+  function renderTab(p, tab){
+    const el=document.getElementById('_cttabcontent');
+    if(!el) return;
+    const s=p.sources;
+
+    if(tab==='overview'){
+      const wr=(s.duel_wins&&s.duel_games)?Math.round(s.duel_wins/s.duel_games*100):null;
+      let h='<div style="padding:8px 2px">';
+
+      // ELO block
+      if(s.elo||s.duel_wins!==undefined){
+        h+=`<div class="_ct_card"><div class="_ct_stripe _ct_stripe _b"></div><div class="_ct_cb">
+          <div class="_ct_sh">Duel Arena</div>
+          <div class="_ct_kg">
+            ${s.elo?`<div class="_ct_k"><div class="_ct_kl">ELO</div><div class="_ct_kv _b">${s.elo}</div>${s.elo_high?`<div class="_ct_ks">Peak ${s.elo_high}</div>`:''}</div>`:''}
+            ${s.duel_wins!==undefined?`<div class="_ct_k"><div class="_ct_kl">W / L</div><div class="_ct_kv">${s.duel_wins} <span style="color:#555568;font-size:12px">/ ${s.duel_losses}</span></div></div>`:''}
+            ${wr!==null?`<div class="_ct_k"><div class="_ct_kl">Win rate</div><div class="_ct_kv _t">${wr}%</div>${s.duel_games?`<div class="_ct_ks">${s.duel_games} games</div>`:''}</div>`:''}
+            ${s.duel_streak!==undefined?`<div class="_ct_k"><div class="_ct_kl">Streak</div><div class="_ct_kv ${s.duel_streak>0?'_t':s.duel_streak<0?'_r':''}">${s.duel_streak>0?'+':''}${s.duel_streak}</div></div>`:''}
+          </div>
+        </div></div>`;
+      }
+
+      // Excalibur summary
+      if(s.exc_eth_wins||s.exc_at_wins){
+        h+=`<div class="_ct_card"><div class="_ct_stripe"></div><div class="_ct_cb">
+          <div class="_ct_sh">Excalibur Jackpots</div>
+          <div class="_ct_kg _ct_kg2">
+            ${s.exc_eth_wins?`<div class="_ct_k"><div class="_ct_kl">ETH Jackpot</div><div class="_ct_kv _g">${s.exc_eth_wins}x</div><div class="_ct_ks">${fmtETH(s.exc_eth_amt)}</div></div>`:''}
+            ${s.exc_at_wins?`<div class="_ct_k"><div class="_ct_kl">AT Jackpot</div><div class="_ct_kv _g">${s.exc_at_wins}x</div><div class="_ct_ks">${fmt(s.exc_at_amt)} AT</div></div>`:''}
+          </div>
+        </div></div>`;
+      }
+
+      // Top leaderboard positions
+      const topLB=[
+        s.staker_rank&&['💎','Top staker','#'+s.staker_rank,fmt(s.staker_pts)+' pts',Math.max(8,100-s.staker_rank*4)],
+        s.cook_rank&&['🍳','Cooking','#'+s.cook_rank,fmt(s.cook_pts)+' pts',Math.max(5,100-s.cook_rank)],
+        s.craft_rank&&['🪡','Crafting','#'+s.craft_rank,fmt(s.craft_pts)+' pts',Math.max(5,100-s.craft_rank)],
+        s.fish_rank&&['🎣','Fishing','#'+s.fish_rank,fmt(s.fish_pts)+' pts',Math.max(5,100-s.fish_rank)],
+        s.mine_rank&&['⛏','Mining','#'+s.mine_rank,fmt(s.mine_pts)+' pts',Math.max(5,100-s.mine_rank)],
+      ].filter(Boolean).slice(0,3);
+      if(topLB.length){
+        h+=`<div class="_ct_card"><div class="_ct_stripe _ct_stripe _t"></div><div class="_ct_cb">
+          <div class="_ct_sh">Top Ranks</div>
+          ${topLB.map(([ic,nm,rk,vl,pt])=>`<div class="_ct_lbrow"><div class="_ct_lbic">${ic}</div><div class="_ct_lbnm">${nm}</div><div class="_ct_lbbw"><div class="_ct_lbbf" style="width:${pt}%"></div></div><div class="_ct_lbvl">${vl}</div><div class="_ct_lbrk">${rk}</div></div>`).join('')}
+        </div></div>`;
+      }
+
+      // Weekly data — загружаем асинхронно только для текущего пользователя
+      h+=`<div id="_ct_weekly_block"></div>`;
+      h+='</div>';
+      el.innerHTML=h;
+
+      // Async load weekly stats
+      loadWeeklyStats(p.wallet);
     }
-    const all=_named();
-    const topETH=all.filter(p=>p.sources.exc_eth_wins).sort((a,b)=>b.sources.exc_eth_amt-a.sources.exc_eth_amt).slice(0,5);
-    const topAT=all.filter(p=>p.sources.exc_at_wins).sort((a,b)=>b.sources.exc_at_amt-a.sources.exc_at_amt).slice(0,5);
-    if(topETH.length)h+='<div class="sh" style="margin-top:8px">All-time ETH top-5</div>'+topETH.map((p,i)=>'<div style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#17171E;border:1px solid rgba(255,255,255,0.06);border-radius:7px;margin-bottom:3px"><span style="font-family:\'Press Start 2P\',monospace;font-size:7px;color:#555568;min-width:14px">#'+(i+1)+'</span><span style="flex:1;font-size:11px;font-weight:600;color:#F4F4F6">'+p.name+'</span><span style="font-size:9px;color:#555568">'+p.sources.exc_eth_wins+'x</span><span style="font-size:11px;font-weight:700;color:#F0A500">'+_fETH(p.sources.exc_eth_amt)+'</span></div>').join('');
-    if(topAT.length)h+='<div class="sh" style="margin-top:8px">All-time AT top-5</div>'+topAT.map((p,i)=>'<div style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#17171E;border:1px solid rgba(255,255,255,0.06);border-radius:7px;margin-bottom:3px"><span style="font-family:\'Press Start 2P\',monospace;font-size:7px;color:#555568;min-width:14px">#'+(i+1)+'</span><span style="flex:1;font-size:11px;font-weight:600;color:#F4F4F6">'+p.name+'</span><span style="font-size:9px;color:#555568">'+p.sources.exc_at_wins+'x</span><span style="font-size:11px;font-weight:700;color:#F0A500">'+_fAT(p.sources.exc_at_amt)+'</span></div>').join('');
-    el.innerHTML=h+'</div>';
-  }
-  else if(_curTab==='duels'){
-    el.innerHTML='<div style="padding:10px"><div class="sh">Duel history</div><div id="_ct_dh"><div style="text-align:center;padding:16px;color:#555568;font-size:11px">Loading...</div></div></div>';
-    _loadDuels(p.wallet);
-  }
-  else if(_curTab==='islands'){
-    const all2=[['🍳','Cooking','cook'],['🪡','Crafting','craft'],['🔨','Smelting','smelt'],['🌱','Farming','farm'],['🎣','Fishing','fish'],['⛏','Mining','mine'],['🌿','Gathering','gather']];
-    const ranked=all2.filter(([,,k])=>s[k+'_rank']);
-    let h='<div style="padding:10px">';
-    if(!ranked.length)h+='<div class="em"><div style="font-size:18px;margin-bottom:6px">🏝</div><div style="color:#9090A0;font-size:11px">Not ranked in Islands</div></div>';
-    else h+='<div class="sh">Leaderboard positions</div>'+ranked.map(([ic,nm,k])=>'<div class="li"><div class="lic">'+ic+'</div><div class="ln">'+nm+'</div><div class="lbw"><div class="lbf" style="width:'+Math.max(5,100-s[k+'_rank'])+'%"></div></div><div class="lv">'+_fmt(s[k+'_pts'])+' pts</div><div class="lr">#'+s[k+'_rank']+'</div></div>').join('');
-    el.innerHTML=h+'</div>';
-  }
-}
-async function _loadDuels(wallet){
-  if(!wallet){document.getElementById('_ct_dh').innerHTML='<div style="font-size:10px;color:#555568;padding:8px 0">No wallet data available</div>';return;}
-  try{
-    const data=await fetch(BASE+'/user/matchhistory',{credentials:'include'}).then(r=>r.json());
-    const lw=wallet.toLowerCase();
-    const mine=data.filter(d=>d.source_id?.toLowerCase()===lw||d.opponent_id?.toLowerCase()===lw);
-    if(!mine.length){document.getElementById('_ct_dh').innerHTML='<div style="font-size:10px;color:#555568;padding:8px 0">No duels found in match history for this player.<br><br>Note: /user/matchhistory shows your own duels. This player\'s duels visible here are ones where you played against them.</div>';return;}
-    const wins=mine.filter(d=>d.winner_id?.toLowerCase()===lw).length;
-    const total=mine.length;
-    const typeMap={'flower_poker':'🌸 Flower Poker','whip':'🥊 Whip','rock_paper_scissors':'✂️ RPS','dharoks':'⚔️ Dharoks','regular':'⚔️ Regular','arena_dm':'🏟️ Arena'};
-    const rows=mine.slice(0,50).map(d=>{
-      const isMe=d.source_id?.toLowerCase()===lw;
-      const won=d.winner_id?.toLowerCase()===lw;
-      const opp=isMe?d.opponent_name:d.source_name;
-      const type=typeMap[d.duel_type]||d.duel_type||'Duel';
-      const stake=d.rules?.stakeType==='crypto_ethereum'?'<span style="color:#F0A500;font-size:9px;flex-shrink:0">ETH</span>':d.rules?.stakeType==='game_item'?'<span style="color:#8B5CF6;font-size:9px;flex-shrink:0">Item</span>':'';
-      return '<div class="dr-row"><div class="dr-res '+(won?'dw':'dl')+'">'+(won?'W':'L')+'</div><div style="flex:1;font-size:10px;font-weight:500;color:#F4F4F6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(opp||'Unknown')+'</div><div style="font-size:9px;color:#555568;flex-shrink:0">'+type+'</div>'+stake+'<div style="font-size:9px;color:#555568;min-width:44px;text-align:right;flex-shrink:0">'+_fDate(d.created_at)+'</div></div>';
-    }).join('');
-    document.getElementById('_ct_dh').innerHTML=
-      '<div style="display:flex;gap:5px;margin-bottom:8px">'+
-        '<div class="k" style="flex:1"><div class="kl">Matches</div><div class="kv">'+total+'</div></div>'+
-        '<div class="k" style="flex:1"><div class="kl">Wins</div><div class="kv t">'+wins+'</div></div>'+
-        '<div class="k" style="flex:1"><div class="kl">Win rate</div><div class="kv t">'+(total?Math.round(wins/total*100):0)+'%</div></div>'+
-      '</div>'+
-      '<div style="font-size:9px;color:#555568;margin-bottom:5px">Showing '+Math.min(50,mine.length)+' of '+mine.length+' duels</div>'+
-      rows;
-  }catch(e){document.getElementById('_ct_dh').innerHTML='<div style="font-size:10px;color:#EF4444">'+e.message+'</div>';}
-}
 
-document.getElementById('_ct_close').onclick=()=>{document.getElementById('_ct_app').remove();};
-document.getElementById('_ct_sync').onclick=window._ctSync;
-document.getElementById('_ct_si').addEventListener('input',e=>_showDD(e.target.value));
-document.getElementById('_ct_si').addEventListener('keydown',e=>{if(e.key==='Enter')window._ctSearch();});
-document.getElementById('_ct_go').onclick=window._ctSearch;
-document.addEventListener('click',e=>{if(document.getElementById('_ct_app')&&!e.target.closest('#_ct_app .sw'))document.getElementById('_ct_dd').innerHTML='';});
+    else if(tab==='duels'){
+      el.innerHTML=`<div style="padding:8px 2px"><div class="_ct_card"><div class="_ct_stripe _b"></div><div class="_ct_cb"><div class="_ct_sh">Last 10 Staked Duels</div><div id="_ct_duel_list"><div class="_ct_loader">Loading...</div></div></div></div></div>`;
+      loadDuelHistory(p.wallet);
+    }
 
-_lDB();const cc=Object.keys(_db).length;
-if(cc>0){_upS();_setSt('amber',cc.toLocaleString()+' cached · syncing...');}
-window._ctSync();
+    else if(tab==='excalibur'){
+      el.innerHTML=`<div style="padding:8px 2px">
+        ${renderExcSection(s)}
+        <div class="_ct_card"><div class="_ct_stripe"></div><div class="_ct_cb">
+          <div class="_ct_sh">Global Top 5 — ETH Jackpot</div>
+          ${renderExcTop('eth')}
+          <div class="_ct_sh" style="margin-top:8px">Global Top 5 — AT Jackpot</div>
+          ${renderExcTop('at')}
+        </div></div>
+      </div>`;
+    }
+
+    else if(tab==='islands'){
+      const all=[
+        ['🍳','Cooking','cook'],['🪡','Crafting','craft'],['🔨','Smelting','smelt'],
+        ['🌱','Farming','farm'],['🎣','Fishing','fish'],['⛏','Mining','mine'],['🌿','Gathering','gather'],
+      ];
+      const ranked=all.filter(([,,k])=>s[k+'_rank']);
+      el.innerHTML=`<div style="padding:8px 2px"><div class="_ct_card"><div class="_ct_stripe _t"></div><div class="_ct_cb">
+        <div class="_ct_sh">Islands Leaderboards</div>
+        ${ranked.length?ranked.map(([ic,nm,k])=>{
+          const rk=s[k+'_rank'], pts=s[k+'_pts'], pct=Math.max(5,100-rk);
+          return `<div class="_ct_lbrow"><div class="_ct_lbic">${ic}</div><div class="_ct_lbnm">${nm}</div><div class="_ct_lbbw"><div class="_ct_lbbf" style="width:${pct}%"></div></div><div class="_ct_lbvl">${fmt(pts)} pts</div><div class="_ct_lbrk">#${rk}</div></div>`;
+        }).join(''):`<div style="font-size:10px;color:#555568">Not ranked in any Islands leaderboard</div>`}
+      </div></div></div>`;
+    }
+  }
+
+  function renderExcSection(s){
+    if(!s.exc_eth_wins&&!s.exc_at_wins) return `<div class="_ct_card"><div class="_ct_stripe"></div><div class="_ct_cb"><div class="_ct_em"><div style="font-size:18px;margin-bottom:6px">⚔</div><div style="font-size:10px;color:#9090A0">No Excalibur wins recorded</div></div></div></div>`;
+    return `<div class="_ct_card"><div class="_ct_stripe"></div><div class="_ct_cb">
+      <div class="_ct_sh">This Player's Excalibur</div>
+      <div class="_ct_kg _ct_kg2">
+        ${s.exc_eth_wins?`<div class="_ct_k"><div class="_ct_kl">⚔ ETH Jackpot wins</div><div class="_ct_kv _g">${s.exc_eth_wins}x</div><div class="_ct_ks">${fmtETH(s.exc_eth_amt)} total</div></div>`:''}
+        ${s.exc_at_wins?`<div class="_ct_k"><div class="_ct_kl">🗡 AT Jackpot wins</div><div class="_ct_kv _g">${s.exc_at_wins}x</div><div class="_ct_ks">${fmt(s.exc_at_amt)} AT total</div></div>`:''}
+      </div>
+    </div></div>`;
+  }
+
+  function renderExcTop(type){
+    const wk=type==='eth'?'exc_eth_wins':'exc_at_wins';
+    const ak=type==='eth'?'exc_eth_amt':'exc_at_amt';
+    const top=named().filter(p=>p.sources[wk]).sort((a,b)=>b.sources[ak]-a.sources[ak]).slice(0,5);
+    if(!top.length) return `<div style="font-size:10px;color:#555568">No data yet</div>`;
+    return top.map((p,i)=>`<div class="_ct_erow">
+      <span style="font-family:'Press Start 2P',monospace;font-size:7px;color:#555568;min-width:14px">#${i+1}</span>
+      <span style="flex:1;font-size:11px;font-weight:600;color:#F4F4F6">${p.name}</span>
+      <span style="font-size:9px;color:#555568">${p.sources[wk]}x</span>
+      <span style="font-size:11px;font-weight:700;color:#F0A500">${type==='eth'?fmtETH(p.sources[ak]):fmt(p.sources[ak])+' AT'}</span>
+    </div>`).join('');
+  }
+
+  async function loadWeeklyStats(wallet){
+    const el=document.getElementById('_ct_weekly_block');
+    if(!el) return;
+    try {
+      // Пробуем получить данные за последние недели
+      const weeks=await Promise.all(
+        [1,2,3].map(n=>api(`/weekly-rewards/week${n}`).catch(()=>null))
+      );
+      const latest=weeks.find(w=>w&&w.trinkets>0)||weeks[0];
+      if(!latest) return;
+      el.innerHTML=`<div class="_ct_card"><div class="_ct_stripe _ct_stripe" style="background:linear-gradient(90deg,#8B5CF6,transparent)"></div><div class="_ct_cb">
+        <div class="_ct_sh">Season Stats</div>
+        <div class="_ct_kg">
+          <div class="_ct_k"><div class="_ct_kl">Trinkets</div><div class="_ct_kv _g">${fmt(latest.trinkets)}</div></div>
+          <div class="_ct_k"><div class="_ct_kl">Favor</div><div class="_ct_kv">${fmt(latest.mandos_favor)}</div></div>
+          <div class="_ct_k"><div class="_ct_kl">ETH staked</div><div class="_ct_kv _t">${fmtETH(latest.eth_stake)}</div></div>
+        </div>
+      </div></div>`;
+    } catch(e){}
+  }
+
+  async function loadDuelHistory(wallet){
+    const el=document.getElementById('_ct_duel_list');
+    if(!el) return;
+    try {
+      const data=await api('/user/matchhistory');
+      const myWallet=data[0]?.source_id?.toLowerCase()||data[0]?.opponent_id?.toLowerCase()||wallet?.toLowerCase();
+      const lw=wallet?.toLowerCase()||myWallet;
+
+      // Фильтруем только staked duels (crypto_ethereum или game_item) этого игрока
+      const staked=data.filter(d=>{
+        const isPlayer=d.source_id?.toLowerCase()===lw||d.opponent_id?.toLowerCase()===lw;
+        const isStaked=d.rules?.stakeType==='crypto_ethereum'||d.rules?.stakeType==='game_item';
+        const isDone=d.winner_id;
+        return isPlayer&&isStaked&&isDone;
+      }).slice(0,10);
+
+      if(!staked.length){
+        el.innerHTML=`<div style="font-size:10px;color:#555568;padding:8px 0">No staked duels found in history.<br>Only your own history is accessible via API.</div>`;
+        return;
+      }
+
+      const wins=staked.filter(d=>d.winner_id?.toLowerCase()===lw).length;
+      const totalStakedETH=staked
+        .filter(d=>d.rules?.stakeType==='crypto_ethereum')
+        .reduce((acc,d)=>{
+          const stake=[...((d.source_id?.toLowerCase()===lw?d.source_stake:d.opponent_stake)||[])];
+          return acc+stake.reduce((s,x)=>s+(parseFloat(x.amount)||0),0);
+        },0);
+
+      el.innerHTML=`
+        <div class="_ct_kg" style="margin-bottom:8px">
+          <div class="_ct_k"><div class="_ct_kl">Matches</div><div class="_ct_kv">${staked.length}</div></div>
+          <div class="_ct_k"><div class="_ct_kl">Wins</div><div class="_ct_kv _t">${wins}</div></div>
+          <div class="_ct_k"><div class="_ct_kl">Win %</div><div class="_ct_kv _t">${staked.length?Math.round(wins/staked.length*100):0}%</div></div>
+        </div>
+        ${staked.map(d=>{
+          const isSource=d.source_id?.toLowerCase()===lw;
+          const won=d.winner_id?.toLowerCase()===lw;
+          const opp=isSource?d.opponent_name:d.source_name;
+          const myStake=(isSource?d.source_stake:d.opponent_stake)||[];
+          const stakeLabel=d.rules?.stakeType==='crypto_ethereum'?
+            (myStake[0]?.amount?fmtETH(myStake[0].amount):'ETH'):
+            'Item';
+          const typeLabel=(d.duel_type||'').replace(/_/g,' ');
+          return `<div class="_ct_drow">
+            <div class="_ct_dresult ${won?'_ct_won':'_ct_lost'}">${won?'W':'L'}</div>
+            <div class="_ct_dopp">${opp||'Unknown'}</div>
+            <div class="_ct_dtype">${typeLabel}</div>
+            <div class="_ct_dstake">${stakeLabel}</div>
+            <div class="_ct_ddate">${fmtDate(d.created_at)}</div>
+          </div>`;
+        }).join('')}
+      `;
+    } catch(e){
+      el.innerHTML=`<div style="font-size:10px;color:#EF4444">Error: ${e.message}</div>`;
+    }
+  }
+
+  // ── Events ──
+  sIn.addEventListener('input',()=>showDD(sIn.value));
+  sIn.addEventListener('keydown',e=>{if(e.key==='Enter') doSearch();});
+  root.querySelector('#_ctgo').addEventListener('click',doSearch);
+  root.querySelector('#_ctsync').addEventListener('click',doSync);
+  document.addEventListener('click',e=>{if(!e.target.closest('._ct_sw')) ddEl.innerHTML='';});
+
+  // ── Init ──
+  loadDB();
+  const cached=Object.keys(db).length;
+  if(cached>0){ upStats(); setSt('amber',`${cached.toLocaleString()} cached · syncing...`); }
+  doSync();
 })();
