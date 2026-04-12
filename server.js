@@ -5,78 +5,82 @@ const path = require('path');
 const url = require('url');
 
 const PORT = process.env.PORT || 3000;
+const MOTZ = 'www.markofthezeal.com';
+const CAMBRIA_API = 'lobby-api.cambria.gg';
 
-// In-memory cache + cookie store
 const cache = new Map();
 const CACHE_TTL = 5 * 60 * 1000;
-let sessionCookie = process.env.CAMBRIA_SESSION || '';
 
 function corsHeaders(ct) {
   return {
     'Content-Type': ct,
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
   };
 }
 
-function proxyToCambria(apiPath, res) {
-  const cacheKey = apiPath;
-  const now = Date.now();
-  const hit = cache.get(cacheKey);
-  if (hit && now - hit.time < CACHE_TTL) {
-    res.writeHead(200, corsHeaders('application/json'));
-    return res.end(hit.data);
-  }
-
-  const reqHeaders = {
-    'Accept': 'application/json',
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0',
-    'Origin': 'https://lobby.cambria.gg',
-    'Referer': 'https://lobby.cambria.gg/',
-  };
-  if (sessionCookie) reqHeaders['Cookie'] = sessionCookie;
-
-  const options = {
-    hostname: 'lobby-api.cambria.gg',
-    port: 443,
-    path: apiPath,
-    method: 'GET',
-    headers: reqHeaders,
-  };
-
-  const req = https.request(options, (apiRes) => {
-    let body = '';
-    apiRes.on('data', c => body += c);
-    apiRes.on('end', () => {
-      // Сохраняем Set-Cookie если есть
-      const sc = apiRes.headers['set-cookie'];
-      if (sc) {
-        sessionCookie = sc.map(c => c.split(';')[0]).join('; ');
-        console.log('[cookie updated]', sessionCookie.slice(0, 60) + '...');
+function httpsGet(hostname, reqPath) {
+  return new Promise((resolve, reject) => {
+    const opts = {
+      hostname,
+      port: 443,
+      path: reqPath,
+      method: 'GET',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 CambriaTracker/2.0',
+        'Accept': 'application/json',
+        'Referer': 'https://www.markofthezeal.com/',
+        'Origin': 'https://www.markofthezeal.com',
       }
-      cache.set(cacheKey, { data: body, time: Date.now() });
-      res.writeHead(200, corsHeaders('application/json'));
-      res.end(body);
+    };
+    const req = https.request(opts, res => {
+      let body = '';
+      res.on('data', c => body += c);
+      res.on('end', () => resolve({ status: res.statusCode, body }));
     });
+    req.on('error', reject);
+    req.setTimeout(10000, () => { req.destroy(); reject(new Error('timeout')); });
+    req.end();
   });
-
-  req.on('error', err => {
-    console.error('[proxy error]', apiPath, err.message);
-    res.writeHead(502, corsHeaders('application/json'));
-    res.end(JSON.stringify({ error: err.message, code: err.code }));
-  });
-
-  req.setTimeout(10000, () => {
-    req.destroy();
-    res.writeHead(504, corsHeaders('application/json'));
-    res.end(JSON.stringify({ error: 'timeout' }));
-  });
-
-  req.end();
 }
 
-const server = http.createServer((req, res) => {
+function cached(key, ttl, fn) {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.time < ttl) return Promise.resolve(hit.data);
+  return fn().then(data => { cache.set(key, { data, time: Date.now() }); return data; });
+}
+
+async function getLeaderboard() {
+  return cached('lb', CACHE_TTL, async () => {
+    const r = await httpsGet(MOTZ, '/data/cambria_leaderboard.json');
+    return r.body;
+  });
+}
+
+async function getPlayers() {
+  return cached('players', CACHE_TTL, async () => {
+    const r = await httpsGet(MOTZ, '/data/cambria-players.json');
+    return r.body;
+  });
+}
+
+async function getPlayerItems(wallet) {
+  const p = encodeURIComponent(`players/${wallet}/items`);
+  return cached(`items_${wallet}`, CACHE_TTL, async () => {
+    const r = await httpsGet(MOTZ, `/api/cambria?path=${p}`);
+    return r.body;
+  });
+}
+
+async function getCambriaLeaderboard(endpoint) {
+  return cached(`cambria_${endpoint}`, CACHE_TTL, async () => {
+    const r = await httpsGet(CAMBRIA_API, endpoint);
+    return r.body;
+  });
+}
+
+const server = http.createServer(async (req, res) => {
   const parsed = url.parse(req.url, true);
   const pathname = parsed.pathname;
 
@@ -85,57 +89,67 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
 
-  // Health
   if (pathname === '/health') {
     res.writeHead(200, corsHeaders('application/json'));
-    return res.end(JSON.stringify({
-      ok: true,
-      cached: cache.size,
-      uptime: Math.round(process.uptime()),
-      hasCookie: !!sessionCookie,
-    }));
+    return res.end(JSON.stringify({ ok: true, cache: cache.size, uptime: Math.round(process.uptime()) }));
   }
 
-  // Static
   if (pathname === '/' || pathname === '/index.html') {
     try {
       const html = fs.readFileSync(path.join(__dirname, 'index.html'));
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(html);
+    } catch(e) { res.writeHead(500); return res.end('index.html not found'); }
+  }
+
+  // /api/leaderboard — данные markofthezeal (200 игроков с именами)
+  if (pathname === '/api/leaderboard') {
+    try {
+      const data = await getLeaderboard();
+      res.writeHead(200, corsHeaders('application/json'));
+      return res.end(data);
     } catch(e) {
-      res.writeHead(500); return res.end('index.html not found');
+      res.writeHead(502, corsHeaders('application/json'));
+      return res.end(JSON.stringify({ error: e.message }));
     }
   }
 
-  // POST /session — принимает cookie от браузера пользователя
-  if (pathname === '/session' && req.method === 'POST') {
-    let body = '';
-    req.on('data', c => body += c);
-    req.on('end', () => {
-      try {
-        const { cookie } = JSON.parse(body);
-        if (cookie) {
-          sessionCookie = cookie;
-          cache.clear(); // сбрасываем кэш при новой сессии
-          console.log('[session updated] cookie set');
-          res.writeHead(200, corsHeaders('application/json'));
-          res.end(JSON.stringify({ ok: true }));
-        } else {
-          res.writeHead(400, corsHeaders('application/json'));
-          res.end(JSON.stringify({ error: 'no cookie provided' }));
-        }
-      } catch(e) {
-        res.writeHead(400, corsHeaders('application/json'));
-        res.end(JSON.stringify({ error: 'invalid json' }));
-      }
-    });
-    return;
+  // /api/players — 200 игроков с items count
+  if (pathname === '/api/players') {
+    try {
+      const data = await getPlayers();
+      res.writeHead(200, corsHeaders('application/json'));
+      return res.end(data);
+    } catch(e) {
+      res.writeHead(502, corsHeaders('application/json'));
+      return res.end(JSON.stringify({ error: e.message }));
+    }
   }
 
-  // Proxy /api/* → lobby-api.cambria.gg/*
-  if (pathname.startsWith('/api/')) {
-    const apiPath = pathname.slice(4) + (parsed.search || '');
-    return proxyToCambria(apiPath, res);
+  // /api/player-items/:wallet
+  if (pathname.startsWith('/api/player-items/')) {
+    const wallet = pathname.replace('/api/player-items/', '');
+    try {
+      const data = await getPlayerItems(wallet);
+      res.writeHead(200, corsHeaders('application/json'));
+      return res.end(data);
+    } catch(e) {
+      res.writeHead(502, corsHeaders('application/json'));
+      return res.end(JSON.stringify({ error: e.message }));
+    }
+  }
+
+  // /api/cambria/* — проксируем к lobby-api.cambria.gg (работает если есть сессия)
+  if (pathname.startsWith('/api/cambria/')) {
+    const apiPath = pathname.replace('/api/cambria', '') + (parsed.search || '');
+    try {
+      const data = await getCambriaLeaderboard(apiPath);
+      res.writeHead(200, corsHeaders('application/json'));
+      return res.end(data);
+    } catch(e) {
+      res.writeHead(502, corsHeaders('application/json'));
+      return res.end(JSON.stringify({ error: e.message }));
+    }
   }
 
   res.writeHead(404, corsHeaders('text/plain'));
@@ -143,15 +157,9 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`\n⚔  Cambria Tracker → http://localhost:${PORT}`);
-  if (sessionCookie) {
-    console.log(`   Session cookie: SET (${sessionCookie.length} chars)`);
-  } else {
-    console.log(`   Session cookie: NOT SET`);
-    console.log(`   → Open http://localhost:${PORT} and click "Connect Wallet" to set session`);
-  }
-  console.log();
+  console.log(`⚔  Cambria Tracker → http://localhost:${PORT}`);
+  console.log(`   Data: markofthezeal.com (200 players, no auth needed)`);
 });
 
 process.on('SIGTERM', () => { server.close(); process.exit(0); });
-process.on('SIGINT',  () => { server.close(); process.exit(0); });
+process.on('SIGINT', () => { server.close(); process.exit(0); });
