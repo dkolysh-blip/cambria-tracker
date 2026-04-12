@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cambria Tracker — First Landing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --gold: #F0A500; --gold-2: #FFD166; --gold-dim: #9A6A00;
+  --gold-bg: rgba(240,165,0,0.08); --gold-border: rgba(240,165,0,0.2);
+  --gold-border-hover: rgba(240,165,0,0.45);
+  --teal: #0FA870; --teal-bg: rgba(15,168,112,0.1);
+  --blue: #3B82F6; --blue-bg: rgba(59,130,246,0.1);
+  --red: #EF4444; --red-bg: rgba(239,68,68,0.1);
+  --bg-page: #0C0C0F; --bg-card: #111116; --bg-raised: #17171E; --bg-hover: #1E1E28;
+  --border: rgba(255,255,255,0.06); --border-gold: rgba(240,165,0,0.18);
+  --text-1: #F4F4F6; --text-2: #9090A0; --text-3: #555568;
+  --px: 'Press Start 2P', monospace;
+  --body: 'Outfit', sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 20px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg-page); color: var(--text-1);
+  font-family: var(--body); font-size: 15px; line-height: 1.6;
+  min-height: 100vh; overflow-x: hidden;
+}
+body::before {
+  content: ''; position: fixed; inset: 0;
+  background-image: linear-gradient(rgba(240,165,0,0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(240,165,0,0.018) 1px, transparent 1px);
+  background-size: 32px 32px; pointer-events: none; z-index: 0;
+}
+.container { max-width: 880px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+/* HEADER */
+.site-header { padding: 32px 0 24px; border-bottom: 1px solid var(--border); margin-bottom: 28px; }
+.header-inner { display: flex; align-items: center; gap: 16px; }
+.logo-mark {
+  width: 48px; height: 48px; background: var(--gold-bg);
+  border: 1px solid var(--gold-border); border-radius: var(--r-md);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; flex-shrink: 0;
+}
+.logo-title { font-family: var(--px); font-size: 10px; color: var(--gold); letter-spacing: 2px; line-height: 1.5; }
+.logo-sub { font-size: 12px; color: var(--text-3); margin-top: 4px; }
+.header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.btn-sync, .btn-connect {
+  display: flex; align-items: center; gap: 7px; padding: 9px 16px;
+  background: var(--gold-bg); border: 1px solid var(--gold-border);
+  border-radius: var(--r-sm); color: var(--gold);
+  font-size: 12px; font-weight: 600; font-family: var(--body);
+  cursor: pointer; transition: all 0.15s; letter-spacing: 0.3px;
+}
+.btn-sync:hover, .btn-connect:hover { background: rgba(240,165,0,0.15); border-color: var(--gold-border-hover); }
+.btn-sync:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-sync svg { transition: transform 0.6s; }
+.btn-sync.spinning svg { animation: spin 0.7s linear infinite; }
+.btn-connect.connected { border-color: rgba(15,168,112,0.4); color: var(--teal); background: var(--teal-bg); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* STATUS */
+.status-bar {
+  display: flex; align-items: center; gap: 8px; padding: 8px 14px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--r-sm); font-size: 12px; color: var(--text-2); margin-bottom: 18px;
+}
+.dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; transition: background 0.3s; }
+.dot-green { background: var(--teal); box-shadow: 0 0 8px rgba(15,168,112,0.5); }
+.dot-amber { background: var(--gold); }
+.dot-gray  { background: var(--text-3); }
+
+/* DB STATS */
+.db-stats {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  margin-bottom: 24px; opacity: 0; transform: translateY(8px); transition: all 0.35s ease;
+}
+.db-stats.visible { opacity: 1; transform: translateY(0); }
+.db-stat { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-md); padding: 16px 18px; text-align: center; }
+.db-num { font-size: 28px; font-weight: 700; color: var(--text-1); line-height: 1; }
+.db-num.accent { color: var(--gold); }
+.db-lbl { font-size: 11px; color: var(--text-3); margin-top: 5px; letter-spacing: 0.3px; }
+
+/* SEARCH */
+.search-section { margin-bottom: 28px; }
+.search-box {
+  display: flex; align-items: stretch; background: var(--bg-raised);
+  border: 1px solid var(--border-gold); border-radius: var(--r-lg); overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.search-box:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(240,165,0,0.1); }
+.search-icon { display: flex; align-items: center; padding: 0 16px; color: var(--text-3); font-size: 15px; flex-shrink: 0; }
+.search-input {
+  flex: 1; height: 52px; background: transparent; border: none; outline: none;
+  font-size: 15px; font-family: var(--body); color: var(--text-1); padding: 0 4px;
+}
+.search-input::placeholder { color: var(--text-3); }
+.search-go {
+  height: 52px; padding: 0 28px; background: var(--gold); border: none;
+  color: #1a0e00; font-size: 14px; font-weight: 700; font-family: var(--body);
+  cursor: pointer; transition: background 0.15s; letter-spacing: 0.5px;
+}
+.search-go:hover { background: var(--gold-2); }
+
+/* DROPDOWN */
+.dropdown {
+  background: var(--bg-raised); border: 1px solid var(--border-gold);
+  border-top: none; border-radius: 0 0 var(--r-lg) var(--r-lg); overflow: hidden; margin-top: -2px;
+}
+.drop-item {
+  display: flex; align-items: center; gap: 12px; padding: 11px 18px;
+  cursor: pointer; border-bottom: 1px solid var(--border); transition: background 0.1s;
+}
+.drop-item:last-child { border-bottom: none; }
+.drop-item:hover { background: var(--bg-hover); }
+.drop-av {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--gold-bg); border: 1px solid var(--gold-border);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: var(--gold); flex-shrink: 0;
+}
+.drop-name { font-size: 14px; font-weight: 500; color: var(--text-1); }
+.drop-meta { font-size: 11px; color: var(--text-3); margin-top: 1px; }
+
+/* BADGES */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10px; font-weight: 600; padding: 3px 8px;
+  border-radius: 20px; border: 1px solid; letter-spacing: 0.3px;
+}
+.badge-gold   { background: rgba(240,165,0,0.12); color: var(--gold);  border-color: rgba(240,165,0,0.3); }
+.badge-teal   { background: var(--teal-bg);        color: var(--teal);  border-color: rgba(15,168,112,0.3); }
+.badge-blue   { background: var(--blue-bg);         color: var(--blue);  border-color: rgba(59,130,246,0.3); }
+.badge-muted  { background: rgba(255,255,255,0.04); color: var(--text-2); border-color: var(--border); }
+
+/* PROFILE */
+.profile { background: var(--bg-card); border: 1px solid var(--border-gold); border-radius: var(--r-xl); overflow: hidden; animation: fadeUp 0.25s ease; }
+@keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+.profile-stripe { height: 3px; background: linear-gradient(90deg, var(--gold) 0%, rgba(240,165,0,0.12) 70%, transparent 100%); }
+.profile-hero {
+  display: flex; align-items: flex-start; gap: 16px;
+  padding: 22px 24px 20px; border-bottom: 1px solid var(--border);
+}
+.hero-av {
+  width: 58px; height: 58px; border-radius: 50%;
+  background: var(--gold-bg); border: 2px solid var(--gold-border);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--px); font-size: 13px; color: var(--gold); flex-shrink: 0;
+}
+.hero-name { font-family: var(--px); font-size: 10px; color: var(--text-1); letter-spacing: 1px; line-height: 1.5; }
+.hero-wallet { font-family: var(--mono); font-size: 11px; color: var(--text-3); margin-top: 6px; }
+.hero-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.hero-meta { margin-left: auto; text-align: right; flex-shrink: 0; }
+.hero-meta-lbl { font-size: 10px; color: var(--text-3); }
+.hero-meta-val { font-size: 13px; color: var(--text-2); margin-top: 3px; }
+
+/* SECTIONS */
+.p-section { padding: 20px 24px; border-bottom: 1px solid var(--border); }
+.p-section:last-child { border-bottom: none; }
+.sec-head {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 10px; font-weight: 600; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--text-3); margin-bottom: 14px;
+}
+.sec-head::after { content:''; flex:1; height:1px; background:var(--border); }
+
+/* KPI */
+.kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.kpi { background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px 14px; transition: border-color 0.15s; }
+.kpi:hover { border-color: var(--border-gold); }
+.kpi-lbl { font-size: 10px; color: var(--text-3); margin-bottom: 5px; letter-spacing: 0.3px; }
+.kpi-val { font-size: 22px; font-weight: 700; color: var(--text-1); line-height: 1; }
+.kpi-val.gold { color: var(--gold); } .kpi-val.teal { color: var(--teal); }
+.kpi-val.blue { color: var(--blue); } .kpi-val.red  { color: var(--red); }
+.kpi-sub { font-size: 11px; color: var(--text-3); margin-top: 4px; }
+
+/* LB */
+.lb-list { display: flex; flex-direction: column; gap: 5px; }
+.lb-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+  background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--r-md);
+  transition: all 0.15s;
+}
+.lb-item:hover { border-color: var(--border-gold); background: var(--bg-hover); }
+.lb-icon { font-size: 17px; width: 24px; text-align: center; flex-shrink: 0; }
+.lb-name { flex: 1; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.lb-bar-wrap { width: 72px; height: 4px; background: var(--border); border-radius: 2px; flex-shrink: 0; overflow: hidden; }
+.lb-bar { height: 100%; border-radius: 2px; background: var(--gold); transition: width 0.5s ease; }
+.lb-val  { font-size: 12px; color: var(--text-3); min-width: 90px; text-align: right; }
+.lb-rank { font-family: var(--px); font-size: 9px; color: var(--gold); flex-shrink: 0; margin-left: 8px; }
+
+/* EMPTY */
+.empty { text-align: center; padding: 60px 24px; color: var(--text-3); }
+.empty-icon { font-size: 38px; margin-bottom: 14px; }
+.empty-title { font-size: 16px; font-weight: 600; color: var(--text-2); margin-bottom: 8px; }
+.empty-sub { font-size: 13px; line-height: 1.8; max-width: 380px; margin: 0 auto; }
+.not-found { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-xl); padding: 44px 24px; text-align: center; }
+.not-found-icon { font-size: 32px; margin-bottom: 12px; }
+.not-found-title { font-size: 15px; font-weight: 600; color: var(--text-1); margin-bottom: 6px; }
+.not-found-sub { font-size: 12px; color: var(--text-3); line-height: 1.8; }
+
+/* FOOTER */
+.site-footer { padding: 32px 0 28px; border-top: 1px solid var(--border); margin-top: 52px; text-align: center; font-size: 11px; color: var(--text-3); line-height: 1.9; }
+.footer-logo { font-family: var(--px); font-size: 8px; color: var(--gold); margin-bottom: 10px; }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-page); }
+::-webkit-scrollbar-thumb { background: var(--border-gold); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--gold-border-hover); }
+
+@media (max-width: 600px) {
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .db-stats { grid-template-columns: repeat(2, 1fr); }
+  .db-stats > :last-child { grid-column: 1 / -1; }
+  .hero-meta { display: none; }
+  .logo-title { font-size: 8px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo-mark">⚔</div>
+      <div>
+        <div class="logo-title">Cambria Tracker</div>
+        <div class="logo-sub">First Landing · Player Intelligence</div>
+      </div>
+      <div class="header-right">
+        <button class="btn-connect" id="connectBtn" onclick="showConnectModal()" title="Connect your Cambria session">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="8" cy="5" r="3"/><path d="M2 14c0-3.3 2.7-6 6-6s6 2.7 6 6"/>
+          </svg>
+          Connect
+        </button>
+        <button class="btn-sync" id="syncBtn" onclick="refreshLeaderboards()">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13.5 2.5A6.5 6.5 0 1 1 2 8"/>
+            <path d="M2 4V8H6"/>
+          </svg>
+          Sync
+        </button>
+      </div>
+
+  <!-- CONNECT MODAL -->
+  <div id="connectModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:999;padding:20px;overflow-y:auto">
+    <div style="max-width:580px;margin:40px auto;background:var(--bg-card);border:1px solid var(--border-gold);border-radius:var(--r-xl);overflow:hidden">
+      <div style="height:3px;background:linear-gradient(90deg,var(--gold) 0%,transparent 100%)"></div>
+      <div style="padding:24px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+          <div style="font-family:var(--px);font-size:9px;color:var(--gold);letter-spacing:2px">Connect Session</div>
+          <button onclick="hideConnectModal()" style="background:none;border:none;color:var(--text-3);cursor:pointer;font-size:20px;line-height:1">×</button>
+        </div>
+
+        <div style="font-size:13px;color:var(--text-2);line-height:1.8;margin-bottom:20px">
+          Cambria API requires an active session to load leaderboards.<br>
+          Paste your session cookie below to connect.
+        </div>
+
+        <div style="background:var(--bg-raised);border:1px solid var(--border);border-radius:var(--r-md);padding:16px;margin-bottom:20px">
+          <div style="font-size:11px;font-weight:600;color:var(--gold);letter-spacing:1px;text-transform:uppercase;margin-bottom:12px">How to get your session cookie</div>
+          <div style="font-size:12px;color:var(--text-2);line-height:2">
+            1. Open <a href="https://lobby.cambria.gg" target="_blank" style="color:var(--gold)">lobby.cambria.gg</a> and log in<br>
+            2. Open DevTools → <kbd style="background:var(--bg-hover);padding:1px 5px;border-radius:4px;font-size:11px">F12</kbd><br>
+            3. Go to <b>Application</b> → <b>Cookies</b> → <b>lobby-api.cambria.gg</b><br>
+            4. Find cookie named <kbd style="background:var(--bg-hover);padding:1px 5px;border-radius:4px;font-size:11px">privy-token</kbd> or similar<br>
+            5. Or run in Console tab:<br>
+            <code style="display:block;background:var(--bg-hover);padding:8px 10px;border-radius:6px;margin-top:6px;font-size:11px;color:var(--gold);white-space:pre-wrap;word-break:break-all">copy(document.cookie)</code>
+            6. Paste here and click Connect
+          </div>
+        </div>
+
+        <textarea id="cookieInput"
+          placeholder="Paste your cookie string here..."
+          style="width:100%;height:90px;background:var(--bg-raised);border:1px solid var(--border-gold);border-radius:var(--r-md);padding:12px;color:var(--text-1);font-family:var(--mono);font-size:12px;resize:vertical;outline:none;line-height:1.5"
+        ></textarea>
+
+        <div style="display:flex;gap:10px;margin-top:12px">
+          <button onclick="submitCookie()"
+            style="flex:1;height:42px;background:var(--gold);color:#1a0e00;border:none;border-radius:var(--r-md);font-size:14px;font-weight:700;cursor:pointer;font-family:var(--body)">
+            Connect & Sync
+          </button>
+          <button onclick="hideConnectModal()"
+            style="height:42px;padding:0 20px;background:var(--bg-raised);color:var(--text-2);border:1px solid var(--border);border-radius:var(--r-md);font-size:13px;cursor:pointer;font-family:var(--body)">
+            Cancel
+          </button>
+        </div>
+
+        <div id="connectStatus" style="margin-top:10px;font-size:12px;color:var(--text-3);text-align:center"></div>
+      </div>
+    </div>
+  </div>
+    </div>
+  </header>
+
+  <div class="status-bar">
+    <div class="dot dot-amber" id="statusDot"></div>
+    <span id="statusText">Initializing...</span>
+  </div>
+
+  <div class="db-stats" id="dbStats">
+    <div class="db-stat"><div class="db-num" id="dbTotal">0</div><div class="db-lbl">Players indexed</div></div>
+    <div class="db-stat"><div class="db-num accent" id="dbNew">0</div><div class="db-lbl">New this sync</div></div>
+    <div class="db-stat"><div class="db-num" id="dbTime" style="font-size:15px">—</div><div class="db-lbl">Last synced</div></div>
+  </div>
+
+  <div class="search-section">
+    <div class="search-box">
+      <div class="search-icon">⚔</div>
+      <input class="search-input" id="searchInput" placeholder="Search player by name..." autocomplete="off" spellcheck="false"/>
+      <button class="search-go" onclick="doSearch()">Search</button>
+    </div>
+    <div id="dropWrap"></div>
+  </div>
+
+  <div id="resultArea">
+    <div class="empty">
+      <div class="empty-icon">🗡️</div>
+      <div class="empty-title">Search for a player</div>
+      <div class="empty-sub">Enter a name to see their public stats — leaderboard ranks, duel ELO, Excalibur wins, Islands progress</div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-logo">Cambria Tracker</div>
+    Data sourced from lobby-api.cambria.gg · Refreshes every 5 minutes<br>
+    Player database grows over time as leaderboards rotate
+  </footer>
+</div>
+
+<script>
+// API через proxy сервер (server.js)
+const API_BASE = '/api';
+const DIRECT_BASE = 'https://lobby-api.cambria.gg:443';  // fallback если запущено без сервера
+
+async function fetchJSON(path) {
+  // Сначала пробуем через proxy
+  try {
+    const r = await fetch(API_BASE + path, { signal: AbortSignal.timeout(8000) });
+    if (r.ok) return r.json();
+    throw new Error('proxy ' + r.status);
+  } catch(e) {
+    // Fallback: прямой запрос с credentials (работает если пользователь залогинен в Cambria)
+    console.warn('[fallback direct]', path, e.message);
+    const r2 = await fetch(DIRECT_BASE + path, {
+      credentials: 'include',
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!r2.ok) throw new Error('direct ' + r2.status);
+    return r2.json();
+  }
+}
+
+const DB_KEY   = 'cambria_db_v4';
+const SYNC_KEY = 'cambria_sync_v4';
+
+let db = {};
+let newCount = 0;
+
+function loadDB() {
+  try { db = JSON.parse(localStorage.getItem(DB_KEY) || '{}'); } catch(e) { db = {}; }
+}
+function saveDB() {
+  try {
+    localStorage.setItem(DB_KEY, JSON.stringify(db));
+    localStorage.setItem(SYNC_KEY, new Date().toISOString());
+  } catch(e) {}
+}
+
+function upsert(name, wallet, data) {
+  if (!name && !wallet) return;
+  const key = (wallet || name).toLowerCase();
+  if (!db[key]) { db[key] = { name, wallet, sources:{}, firstSeen: new Date().toISOString() }; newCount++; }
+  if (name)   db[key].name   = name;
+  if (wallet) db[key].wallet = wallet;
+  db[key].lastSeen = new Date().toISOString();
+  Object.assign(db[key].sources, data);
+}
+
+function setStatus(color, text) {
+  document.getElementById('statusDot').className = 'dot dot-' + color;
+  document.getElementById('statusText').textContent = text;
+}
+
+function updateStats() {
+  document.getElementById('dbTotal').textContent = Object.keys(db).length.toLocaleString();
+  document.getElementById('dbNew').textContent   = newCount;
+  const s = localStorage.getItem(SYNC_KEY);
+  if (s) {
+    const d = new Date(s);
+    document.getElementById('dbTime').textContent =
+      d.toLocaleDateString('en', {day:'2-digit', month:'short'}) + ' ' +
+      d.toLocaleTimeString('en', {hour:'2-digit', minute:'2-digit'});
+  }
+  document.getElementById('dbStats').classList.add('visible');
+}
+
+
+
+async function refreshLeaderboards() {
+  const btn = document.getElementById('syncBtn');
+  btn.classList.add('spinning'); btn.disabled = true;
+  btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2.5A6.5 6.5 0 1 1 2 8"/><path d="M2 4V8H6"/></svg> Syncing...`;
+  newCount = 0;
+  const prev = Object.keys(db).length;
+  setStatus('amber', prev ? `${prev.toLocaleString()} cached · fetching…` : 'Fetching leaderboards…');
+
+  const endpoints = [
+    ['/leaderboard/top-crypto-stakers', 'stakers'],
+    ['/leaderboard/excalibur', 'excalibur'],
+    ['/duels/ranked-stats', 'duel'],
+    ['/islands/cash-in/leaderboard?itemCategory=crafting', 'craft'],
+    ['/islands/cash-in/leaderboard?itemCategory=smelting', 'smelt'],
+    ['/islands/cash-in/leaderboard?itemCategory=cooking',  'cook'],
+    ['/islands/cash-in/leaderboard?itemCategory=farming',  'farm'],
+    ['/islands/energy/leaderboard?subType=mining',    'mine'],
+    ['/islands/energy/leaderboard?subType=fishing',   'fish'],
+    ['/islands/energy/leaderboard?subType=gathering', 'gather'],
+  ];
+
+  const results = await Promise.allSettled(endpoints.map(([ep]) => fetchJSON(ep)));
+
+  results.forEach((r, i) => {
+    if (r.status !== 'fulfilled' || !r.value) return;
+    const d = r.value, type = endpoints[i][1];
+
+    if (type === 'stakers') {
+      (d.leaderboard || []).forEach(p =>
+        upsert(p.name, p.wallet_address, {staker_rank: p.rank, staker_pts: p.points}));
+
+    } else if (type === 'excalibur') {
+      const wins = {}, eth = {};
+      (Array.isArray(d) ? d : []).forEach(w => {
+        wins[w.wallet_address] = (wins[w.wallet_address]||0) + 1;
+        eth[w.wallet_address]  = (eth[w.wallet_address]||0)  + w.amount;
+      });
+      (Array.isArray(d) ? d : []).forEach(w =>
+        upsert(w.name, w.wallet_address, {exc_wins: wins[w.wallet_address], exc_eth: eth[w.wallet_address]}));
+
+    } else if (type === 'duel') {
+      (d.arena_nh || []).forEach(p =>
+        upsert(null, p.wallet_address, {
+          elo: Math.round(p.currentElo), elo_high: Math.round(p.highestElo),
+          duel_wins: p.wins, duel_losses: p.losses,
+          duel_streak: p.currentStreak, duel_games: p.gamesPlayed,
+        }));
+
+    } else {
+      (d.leaderboard || []).forEach(p =>
+        upsert(p.name, p.wallet_address, {[type+'_rank']: p.rank, [type+'_pts']: p.points}));
+    }
+  });
+
+  saveDB(); updateStats();
+  const total = Object.keys(db).length;
+  if (total > 0) {
+    setStatus('green', `${total.toLocaleString()} players indexed · ${newCount} new this sync`);
+  } else {
+    // Диагностика
+    try {
+      const h = await fetch('/health');
+      if (h.ok) {
+        setStatus('gray', 'Server OK but Cambria API returned no data — try again');
+      } else {
+        setStatus('gray', 'Server error — run: node server.js');
+      }
+    } catch(e) {
+      setStatus('gray', 'Server not running — start with: node server.js (or deploy to Railway)');
+    }
+  }
+
+  btn.classList.remove('spinning'); btn.disabled = false;
+  btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 2.5A6.5 6.5 0 1 1 2 8"/><path d="M2 4V8H6"/></svg> Sync`;
+}
+
+// SEARCH
+const input    = document.getElementById('searchInput');
+const dropWrap = document.getElementById('dropWrap');
+const result   = document.getElementById('resultArea');
+
+function named() { return Object.values(db).filter(p => p.name); }
+
+function showDrop(q) {
+  if (!q || q.length < 2) { dropWrap.innerHTML = ''; return; }
+  const matches = named().filter(p => p.name.toLowerCase().includes(q.toLowerCase())).slice(0, 8);
+  if (!matches.length) { dropWrap.innerHTML = ''; return; }
+  dropWrap.innerHTML = `<div class="dropdown">${matches.map(p => {
+    const s = p.sources, meta = [];
+    if (s.exc_wins) meta.push(`${s.exc_wins}x Excalibur`);
+    if (s.elo) meta.push(`ELO ${s.elo}`);
+    if (s.staker_rank) meta.push(`#${s.staker_rank} Staker`);
+    return `<div class="drop-item" onclick="pick('${p.name.replace(/'/g,"\\'")}')">
+      <div class="drop-av">${p.name.slice(0,2).toUpperCase()}</div>
+      <div>
+        <div class="drop-name">${p.name}</div>
+        <div class="drop-meta">${meta.join(' · ') || 'Indexed player'}</div>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function pick(name) { input.value = name; dropWrap.innerHTML = ''; doSearch(); }
+
+function doSearch() {
+  const q = input.value.trim(); if (!q) return;
+  dropWrap.innerHTML = '';
+  const found = named().find(p => p.name.toLowerCase() === q.toLowerCase())
+             || named().find(p => p.name.toLowerCase().includes(q.toLowerCase()));
+  found ? renderProfile(found) : renderNotFound(q);
+}
+
+function badges(s) {
+  const b = [];
+  if (s.exc_wins) b.push(`<span class="badge badge-gold">⚔ ${s.exc_wins}x Excalibur</span>`);
+  if (s.elo) b.push(`<span class="badge badge-blue">ELO ${s.elo}</span>`);
+  if (['craft','smelt','cook','farm','mine','fish','gather'].some(k => s[k+'_rank']))
+    b.push(`<span class="badge badge-teal">🏝 Islander</span>`);
+  if (s.staker_rank) b.push(`<span class="badge badge-muted">#${s.staker_rank} Staker</span>`);
+  return b.join('');
+}
+
+function fmt(n) { return n ? Number(n).toLocaleString() : '0'; }
+
+function renderProfile(p) {
+  const s = p.sources;
+  const av    = (p.name||'??').slice(0,2).toUpperCase();
+  const since = p.firstSeen ? new Date(p.firstSeen).toLocaleDateString('en',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+  const wShort = p.wallet ? p.wallet.slice(0,10)+'…'+p.wallet.slice(-6) : '—';
+  const wr = (s.duel_wins && s.duel_games) ? Math.round(s.duel_wins/s.duel_games*100) : null;
+
+  const duelHTML = (s.elo || s.duel_wins !== undefined) ? `
+    <div class="p-section">
+      <div class="sec-head">Duel arena</div>
+      <div class="kpi-grid">
+        ${s.elo ? `<div class="kpi"><div class="kpi-lbl">ELO rating</div><div class="kpi-val blue">${s.elo}</div>${s.elo_high?`<div class="kpi-sub">Peak ${s.elo_high}</div>`:''}</div>` : ''}
+        ${s.duel_wins !== undefined ? `<div class="kpi"><div class="kpi-lbl">Wins / Losses</div><div class="kpi-val">${s.duel_wins}<span style="color:var(--text-3);font-size:16px;font-weight:400"> / ${s.duel_losses}</span></div></div>` : ''}
+        ${wr !== null ? `<div class="kpi"><div class="kpi-lbl">Win rate</div><div class="kpi-val teal">${wr}%</div>${s.duel_games?`<div class="kpi-sub">${s.duel_games} games</div>`:''}</div>` : ''}
+        ${s.duel_streak !== undefined ? `<div class="kpi"><div class="kpi-lbl">Streak</div><div class="kpi-val ${s.duel_streak>0?'teal':s.duel_streak<0?'red':''}">${s.duel_streak>0?'+':''}${s.duel_streak}</div></div>` : ''}
+      </div>
+    </div>` : '';
+
+  const lbRows = [
+    s.exc_wins    && {i:'⚔', n:'Excalibur',  r:null, v:`${s.exc_wins} wins · ${(s.exc_eth||0).toFixed(3)} ETH`, pct:Math.min(100,s.exc_wins*12.5)},
+    s.staker_rank && {i:'💎', n:'Top staker', r:`#${s.staker_rank}`, v:fmt(s.staker_pts)+' pts', pct:Math.max(8,100-s.staker_rank*4)},
+    s.cook_rank   && {i:'🍳', n:'Cooking',    r:`#${s.cook_rank}`,   v:fmt(s.cook_pts)+' pts',   pct:Math.max(5,100-s.cook_rank)},
+    s.craft_rank  && {i:'🪡', n:'Crafting',   r:`#${s.craft_rank}`,  v:fmt(s.craft_pts)+' pts',  pct:Math.max(5,100-s.craft_rank)},
+    s.smelt_rank  && {i:'🔨', n:'Smelting',   r:`#${s.smelt_rank}`,  v:fmt(s.smelt_pts)+' pts',  pct:Math.max(5,100-s.smelt_rank)},
+    s.farm_rank   && {i:'🌱', n:'Farming',    r:`#${s.farm_rank}`,   v:fmt(s.farm_pts)+' pts',   pct:Math.max(5,100-s.farm_rank)},
+    s.fish_rank   && {i:'🎣', n:'Fishing',    r:`#${s.fish_rank}`,   v:fmt(s.fish_pts)+' pts',   pct:Math.max(5,100-s.fish_rank)},
+    s.mine_rank   && {i:'⛏',  n:'Mining',    r:`#${s.mine_rank}`,   v:fmt(s.mine_pts)+' pts',   pct:Math.max(5,100-s.mine_rank)},
+    s.gather_rank && {i:'🌿', n:'Gathering',  r:`#${s.gather_rank}`, v:fmt(s.gather_pts)+' pts', pct:Math.max(5,100-s.gather_rank)},
+  ].filter(Boolean);
+
+  const lbHTML = lbRows.length
+    ? lbRows.map(it => `<div class="lb-item">
+        <div class="lb-icon">${it.i}</div>
+        <div class="lb-name">${it.n}</div>
+        <div class="lb-bar-wrap"><div class="lb-bar" style="width:${it.pct}%"></div></div>
+        <div class="lb-val">${it.v}</div>
+        ${it.r ? `<div class="lb-rank">${it.r}</div>` : ''}
+      </div>`).join('')
+    : '<div style="font-size:13px;color:var(--text-3);padding:4px 0">Not ranked in any current top-100 leaderboard</div>';
+
+  result.innerHTML = `<div class="profile">
+    <div class="profile-stripe"></div>
+    <div class="profile-hero">
+      <div class="hero-av">${av}</div>
+      <div style="flex:1;min-width:0">
+        <div class="hero-name">${p.name}</div>
+        <div class="hero-wallet">${wShort}</div>
+        <div class="hero-badges">${badges(s)}</div>
+      </div>
+      <div class="hero-meta">
+        <div class="hero-meta-lbl">First indexed</div>
+        <div class="hero-meta-val">${since}</div>
+      </div>
+    </div>
+    ${duelHTML}
+    <div class="p-section">
+      <div class="sec-head">Leaderboard positions</div>
+      <div class="lb-list">${lbHTML}</div>
+    </div>
+  </div>`;
+}
+
+function renderNotFound(q) {
+  result.innerHTML = `<div class="not-found">
+    <div class="not-found-icon">🔍</div>
+    <div class="not-found-title">"${q}" not found</div>
+    <div class="not-found-sub">Player hasn't appeared in any top-100 leaderboard yet.<br>The database grows with every Sync as leaderboards rotate.</div>
+  </div>`;
+}
+
+input.addEventListener('input', () => showDrop(input.value));
+input.addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+document.addEventListener('click', e => { if (!e.target.closest('.search-section')) dropWrap.innerHTML = ''; });
+
+// ── CONNECT MODAL ──
+function showConnectModal() {
+  document.getElementById('connectModal').style.display = 'block';
+}
+function hideConnectModal() {
+  document.getElementById('connectModal').style.display = 'none';
+}
+async function submitCookie() {
+  const cookie = document.getElementById('cookieInput').value.trim();
+  if (!cookie) return;
+  const status = document.getElementById('connectStatus');
+  status.textContent = 'Connecting...';
+  try {
+    const r = await fetch('/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cookie }),
+    });
+    const data = await r.json();
+    if (data.ok) {
+      status.style.color = 'var(--teal)';
+      status.textContent = 'Connected! Syncing leaderboards...';
+      document.getElementById('connectBtn').classList.add('connected');
+      document.getElementById('connectBtn').innerHTML = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="5" r="3"/><path d="M2 14c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg> Connected`;
+      setTimeout(() => { hideConnectModal(); refreshLeaderboards(); }, 800);
+    } else {
+      status.style.color = 'var(--red)';
+      status.textContent = 'Error: ' + (data.error || 'unknown');
+    }
+  } catch(e) {
+    status.style.color = 'var(--red)';
+    status.textContent = 'Could not reach server: ' + e.message;
+  }
+}
+
+// ── INIT ──
+loadDB();
+const cached = Object.keys(db).length;
+if (cached > 0) { updateStats(); setStatus('amber', `${cached.toLocaleString()} cached · syncing…`); }
+
+// Проверяем статус сервера
+fetch('/health').then(r => r.json()).then(h => {
+  if (h.hasCookie) {
+    document.getElementById('connectBtn').classList.add('connected');
+    document.getElementById('connectBtn').innerHTML = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="5" r="3"/><path d="M2 14c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg> Connected`;
+  }
+}).catch(() => {});
+
+refreshLeaderboards();
+</script>
+</body>
+</html>
